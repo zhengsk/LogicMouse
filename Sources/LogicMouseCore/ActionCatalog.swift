@@ -96,8 +96,16 @@ public enum ActionCatalog {
         ]),
     ]
 
+    /// 能由软件代为执行的动作：去掉只有鼠标固件才能做的。
+    public static let softwareCategories: [ActionCategory] = categories.map { category in
+        ActionCategory(id: category.id, title: category.title, actions: category.actions.filter {
+            guard case .function(let function) = $0.binding else { return true }
+            return [.tiltLeft, .tiltRight, .scrollUp, .scrollDown].contains(function)
+        })
+    }
+
     /// 按名称或快捷键搜索，空字符串返回全部。
-    public static func search(_ text: String) -> [ActionCategory] {
+    public static func search(_ text: String, in categories: [ActionCategory] = categories) -> [ActionCategory] {
         let query = text.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return categories }
         return categories.compactMap { category in

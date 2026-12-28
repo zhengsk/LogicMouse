@@ -30,6 +30,10 @@ struct AppFiles {
     func loadBook() -> ProfileBook { load(from: bookFile) ?? .init() }
     func saveBook(_ book: ProfileBook) throws { try save(book, to: bookFile) }
 
+    private var mxFile: URL { folder.appending(path: "mx-settings.json") }
+    func loadMX() -> MXSettings { load(from: mxFile) ?? .init() }
+    func saveMX(_ settings: MXSettings) throws { try save(settings, to: mxFile) }
+
     func loadMacros() -> MacroLibrary { load(from: macrosFile) ?? .init() }
     func saveMacros(_ library: MacroLibrary) throws { try save(library, to: macrosFile) }
 

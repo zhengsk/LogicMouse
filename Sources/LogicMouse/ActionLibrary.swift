@@ -14,7 +14,7 @@ struct ActionLibrary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CurrentAction(button: button, title: model.title(for: binding), symbol: model.symbol(for: binding), shortcut: shortcut,
+            CurrentAction(button: "\(button.tag) \(button.name)", title: model.title(for: binding), symbol: model.symbol(for: binding), shortcut: shortcut,
                           canClear: binding != .unset, canReset: binding != button.factoryBinding(in: layer),
                           editMacro: currentMacro.map { macro in { edit(macro) } },
                           clear: { model.bind(.unset) }, reset: { model.bind(button.factoryBinding(in: layer)) })
@@ -57,14 +57,14 @@ struct ActionLibrary: View {
     }
 }
 
-private struct CurrentAction: View {
-    let button: PhysicalButton
+struct CurrentAction: View {
+    let button: String
     let title: String
     let symbol: String
     let shortcut: String?
     let canClear: Bool
     let canReset: Bool
-    let editMacro: (() -> Void)?
+    var editMacro: (() -> Void)?
     let clear: () -> Void
     let reset: () -> Void
 
@@ -77,7 +77,7 @@ private struct CurrentAction: View {
                     .frame(width: 40, height: 40)
                     .background(.tint, in: .rect(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "\(button.tag) \(button.name)").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: button).font(.caption).foregroundStyle(.secondary)
                     Text(title).font(.title3.bold()).lineLimit(1).help(title)
                 }
                 Spacer(minLength: 0)
@@ -95,18 +95,18 @@ private struct CurrentAction: View {
 
 // MARK: 动作
 
-private struct ActionList: View {
-    let selected: ButtonBinding
+struct ActionList: View {
+    var categories = ActionCatalog.categories
+    let selected: ButtonBinding?
     let choose: (ButtonBinding) -> Void
     @State private var search = ""
-    @State private var results = ActionCatalog.categories
 
     var body: some View {
+        let results = ActionCatalog.search(search, in: categories)
         TextField("搜索动作或快捷键", text: $search)
             .textFieldStyle(.roundedBorder)
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
-            .onChange(of: search) { _, text in results = ActionCatalog.search(text) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(results) { category in
@@ -122,7 +122,7 @@ private struct ActionList: View {
 
 private struct CategorySection: View {
     let category: ActionCategory
-    let selected: ButtonBinding
+    let selected: ButtonBinding?
     let choose: (ButtonBinding) -> Void
 
     var body: some View {
@@ -249,12 +249,14 @@ private struct NewMacroRow: View {
 
 // MARK: 自定义动作
 
-private struct CustomActions: View {
+struct CustomActions: View {
     private enum Prompt: Identifiable {
         case url, shortcut, shell
         var id: Self { self }
     }
 
+    /// 快捷键下方的说明。
+    var shortcutNote: LocalizedStringKey = "保存在鼠标里，退出本软件也能用。"
     let bind: (ButtonBinding) -> Void
     let bindAction: (SoftwareAction) -> Void
     @State private var prompt: Prompt?
@@ -264,7 +266,7 @@ private struct CustomActions: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("快捷键").font(.caption.bold()).foregroundStyle(.secondary)
                 ShortcutRecorder(onRecord: bind)
-                Text("保存在鼠标里，退出本软件也能用。")
+                Text(shortcutNote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text("打开或运行").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 12)

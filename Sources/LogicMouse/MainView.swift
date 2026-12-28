@@ -3,18 +3,51 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MainView: View {
+    private enum Device { case g502X, mx }
+
     let model: AppModel
+    let mx: MXModel
     @State private var showsProbe = false
+    @State private var choice: Device?
+
+    /// 两只都可用时由用户选择，否则显示可用的那只。
+    private var device: Device {
+        guard mx.info != nil else { return .g502X }
+        guard hasG502X else { return .mx }
+        return choice ?? .g502X
+    }
+
+    private var hasG502X: Bool {
+        switch model.state {
+        case .searching, .needsPermission: false
+        case .loading, .ready, .failed: true
+        }
+    }
 
     var body: some View {
+        content
+            .toolbar {
+                if hasG502X, let info = mx.info {
+                    ToolbarItem(placement: .navigation) {
+                        Picker("鼠标", selection: Binding(get: { device }, set: { choice = $0 })) {
+                            Text(verbatim: "G502 X").tag(Device.g502X)
+                            Text(info.name).tag(Device.mx)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                }
+            }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
-            switch model.state {
+            if device == .mx, let info = mx.info { MXEditor(model: mx, info: info) } else { switch model.state {
             case .ready(let info): EditorView(model: model, info: info)
             case .needsPermission: PermissionView()
             case .searching: SearchingView { showsProbe = true }
             case .loading: ProgressView("正在读取鼠标里的配置…")
             case .failed(let message): FailureView(message: message) { Task { await model.reload() } }
-            }
+            } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showsProbe) { ProbeSheet() }
@@ -31,9 +64,9 @@ private struct SearchingView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("没有找到 G502 X", systemImage: "cable.connector")
+            Label("没有找到支持的鼠标", systemImage: "cable.connector")
         } description: {
-            Text("请用 USB 线连接有线版 G502 X，连接后会自动识别。\n用的是其他罗技鼠标？可以检测一下，看看能否支持。")
+            Text("请用 USB 线连接有线版 G502 X，或用蓝牙连接 MX Master 3，连接后会自动识别。\n用的是其他罗技鼠标？可以检测一下，看看能否支持。")
         } actions: {
             Button("检测我的鼠标…", action: probe)
         }

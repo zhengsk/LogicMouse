@@ -39,6 +39,14 @@ enum Snapshot {
             let profile = model.profiles[1].draft
             try render(SensorPage(profile: profile, info: info, activeStage: 2, selectStage: { _ in }, edit: { _ in }),
                        CGSize(width: 800, height: 640), to: folder.appending(path: "sensor.png"))
+            let mx = MXModel.demo()
+            if let info = mx.info {
+                for (name, dark) in [("mx", false), ("mx-dark", true)] {
+                    try render(MXDetail(model: mx, info: info), CGSize(width: 980, height: 700), dark: dark, to: folder.appending(path: name + ".png"))
+                }
+                try render(MXDetail(model: mx, info: info), CGSize(width: 860, height: 590), to: folder.appending(path: "mx-small.png"))
+                try render(MXSidebar(model: mx), CGSize(width: 220, height: 300), to: folder.appending(path: "mx-sidebar.png"))
+            }
         } catch {
             print("快照失败：\(error)")
         }

@@ -8,7 +8,7 @@ struct LogicMouseApp: App {
 
     var body: some Scene {
         Window("LogicMouse", id: "main") {
-            MainView(model: delegate.model)
+            MainView(model: delegate.model, mx: delegate.mx)
                 .frame(minWidth: 1080, minHeight: 640)
         }
         .defaultSize(width: 1200, height: 760)
@@ -16,7 +16,7 @@ struct LogicMouseApp: App {
         .restorationBehavior(.disabled)
 
         MenuBarExtra {
-            MenuContent(model: delegate.model)
+            MenuContent(model: delegate.model, mx: delegate.mx)
         } label: {
             MenuBarIcon(model: delegate.model)
         }
@@ -26,6 +26,7 @@ struct LogicMouseApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = makeModel()
+    let mx = makeMX()
 
     private static func makeModel() -> AppModel {
         #if DEBUG
@@ -39,11 +40,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return AppModel()
     }
 
+    private static func makeMX() -> MXModel {
+        #if DEBUG
+        // `--demo-mx`：显示 MX Master 3 的示例设置，可与上面两个参数同时使用。
+        if CommandLine.arguments.contains("--demo-mx") { return .demo() }
+        #endif
+        return MXModel()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if Snapshot.runIfRequested() { exit(0) }
         #endif
         model.start()
+        #if DEBUG
+        if !CommandLine.arguments.contains(where: { $0.hasPrefix("--demo") }) { mx.start() }
+        #else
+        mx.start()
+        #endif
         // 开机自动启动时只留在菜单栏；手动打开时显示窗口。
         let event = NSAppleEventManager.shared().currentAppleEvent
         let openedAtLogin = event?.eventID == kAEOpenApplication
@@ -57,9 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.needsFlush else { return .terminateNow }
+        guard model.needsFlush || mx.needsShutDown else { return .terminateNow }
         Task {
-            await model.flush()
+            await mx.shutDown()
+            if model.needsFlush { await model.flush() }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -87,9 +102,14 @@ private struct MenuBarIcon: View {
 
 private struct MenuContent: View {
     let model: AppModel
+    let mx: MXModel
 
     var body: some View {
-        MenuStatus(model: model)
+        if let info = mx.info {
+            Text(mx.isConnected ? mx.dpi.map { "\(info.name) · \($0) DPI" } ?? info.name : "\(info.name) · 未连接")
+        }
+        // 只用 MX 时不提示没有连接 G502 X。
+        if mx.info == nil || model.state != .searching { MenuStatus(model: model) }
         Divider()
         Button("打开配置窗口…") { model.requestWindow() }
         Toggle("切换 DPI 或配置时显示提示", isOn: Binding(get: { model.book.showsOverlay }, set: model.setShowsOverlay))

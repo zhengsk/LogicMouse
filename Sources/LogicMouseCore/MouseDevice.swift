@@ -150,27 +150,16 @@ public actor MouseDevice {
         var name: [UInt8] = []
         while name.count < length { name += try call(.name, 1, [UInt8(name.count)]) }
 
-        let (range, step) = try readDPIRange()
+        guard let dpi = DPIRange(reply: try call(.dpi, 1, [0])) else { throw MouseError.unsupported("无法读取 DPI 范围") }
         let rates = try call(.reportRate, 0)[0]
         let info = MouseInfo(
             name: String(decoding: name.prefix(length), as: UTF8.self),
             serial: transport.serialNumber ?? "",
-            dpiRange: range, dpiStep: step,
+            dpiRange: dpi.range, dpiStep: dpi.step,
             reportIntervals: (0..<8).filter { rates & (1 << $0) != 0 }.map { $0 + 1 },
             sectorCount: onboard.sectorCount, profileLimit: onboard.profileCount)
         self.info = info
         return info
-    }
-
-    private func readDPIRange() throws -> (ClosedRange<Int>, Int) {
-        let r = try call(.dpi, 1, [0])
-        let words = stride(from: 1, to: 15, by: 2).map { Int(r[$0]) << 8 | Int(r[$0 + 1]) }.prefix { $0 != 0 }
-        let steps = words.filter { $0 >= 0xE000 }.map { $0 - 0xE000 }
-        let values = words.filter { $0 < 0xE000 }
-        guard let low = values.min(), let high = values.max(), low < high else {
-            throw MouseError.unsupported("无法读取 DPI 范围")
-        }
-        return (low...high, max(steps.first ?? 50, 1))
     }
 
     // MARK: 模式与当前配置

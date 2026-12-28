@@ -1,0 +1,31 @@
+#!/bin/zsh
+# 构建并签名 build/LogicMouse.app。
+# 用固定证书签名，重新构建后“输入监控”授权才不会失效；可用 SIGN_ID 指定证书。
+set -euo pipefail
+cd "${0:A:h}/.."
+APP=build/LogicMouse.app
+CONFIG=${CONFIG:-release}   # 调试时用 CONFIG=debug，增量构建更快
+
+swift build -c "$CONFIG" --product LogicMouse
+swift build -c "$CONFIG" --product lmctl
+BIN=$(swift build -c "$CONFIG" --show-bin-path)
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN/LogicMouse" "$APP/Contents/MacOS/LogicMouse"
+cp "$BIN/lmctl" build/lmctl
+cp scripts/Info.plist "$APP/Contents/Info.plist"
+
+if [[ ! -f build/AppIcon.icns || scripts/make-icon.swift -nt build/AppIcon.icns ]]; then
+    ICONSET=$(mktemp -d)/AppIcon.iconset
+    swift scripts/make-icon.swift "$ICONSET"
+    iconutil -c icns "$ICONSET" -o build/AppIcon.icns
+fi
+cp build/AppIcon.icns "$APP/Contents/Resources/"
+
+if [[ -z ${SIGN_ID:-} ]]; then
+    SIGN_ID=$(security find-identity -v -p codesigning | awk '/Developer ID Application|Apple Development/ {print $2; exit}')
+fi
+codesign --force --options runtime --sign "${SIGN_ID:--}" "$APP"
+codesign --verify --strict "$APP"
+echo "已生成 $APP"

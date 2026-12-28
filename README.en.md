@@ -34,19 +34,17 @@ The app only looks for that one USB ID. After connecting, it also checks the for
 
 ### Want your mouse supported?
 
-If you have another Logitech G mouse, run the probe command and post the result in an [issue](https://github.com/zhengsk/LogicMouse/issues/new), along with the model name. Whether it can be supported depends on the result, and someone with the actual mouse will need to help test it.
+If you have another Logitech G mouse, LogicMouse can check it for you (version 1.1 or later):
 
-1. Connect the mouse with a USB cable, not a wireless receiver. Quit LogicMouse and G HUB.
-2. Turn on Terminal in System Settings → Privacy & Security → Input Monitoring.
-3. Run this in Terminal (requires Xcode with Swift 6):
+1. Connect the mouse with a USB cable, not a wireless receiver, and quit G HUB.
+2. Open LogicMouse. On the “没有找到 G502 X” (No G502 X found) screen, click “检测我的鼠标…” (Check My Mouse).
+3. Click “复制并前往 GitHub” (Copy and Go to GitHub), paste the report into the issue, and add the model name.
 
-```bash
-git clone https://github.com/zhengsk/LogicMouse.git
-cd LogicMouse
-swift run lmctl probe
-```
+Whether a mouse can be supported depends on the result, and someone with the actual mouse will need to help test it.
 
-The probe only reads the model, feature list, memory format and factory profiles. It never writes to the mouse. The result doesn't include the serial number or any buttons and macros you have set, so it is safe to post publicly. You can turn off Input Monitoring for Terminal afterwards.
+The check only reads the model, feature list, memory format and factory profiles. It never writes to the mouse. The report doesn't include the serial number or any buttons and macros you have set, so it is safe to post publicly.
+
+If you build from source, `swift run lmctl probe` gives the same report. Quit LogicMouse first, and turn on Terminal under Input Monitoring.
 
 ## Features
 

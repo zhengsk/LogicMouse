@@ -33,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let arguments = CommandLine.arguments
         if let i = arguments.firstIndex(of: "--demo"), arguments.count > i + 1,
            let model = try? AppModel.demo(.load(from: URL(filePath: arguments[i + 1]))) { return model }
+        // `--demo-disconnected`：显示没有连接鼠标时的界面。
+        if arguments.contains("--demo-disconnected") { return .demoDisconnected() }
         #endif
         return AppModel()
     }

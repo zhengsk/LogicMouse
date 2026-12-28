@@ -56,9 +56,7 @@ if arguments.first == "probe" {
         FileHandle.standardError.write(Data("请先退出 LogicMouse，再运行检测。/ Quit LogicMouse first.\n".utf8))
         exit(1)
     }
-    print(await withCheckedContinuation { done in
-        DispatchQueue.global().async { done.resume(returning: DeviceProbe.report()) }
-    })
+    print(await DeviceProbe.report().text)
     exit(0)
 }
 

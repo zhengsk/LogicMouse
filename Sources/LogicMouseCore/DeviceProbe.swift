@@ -195,21 +195,37 @@ extension DeviceProbe {
         var hasHIDPP = false
     }
 
-    /// 检测所有已连接的罗技设备。会阻塞调用线程，不能在主线程上调用。
-    public static func report() -> String {
-        let found = candidates()
-        guard !found.isEmpty else { return "没有找到罗技设备 / No Logitech device found" }
-        return found.sorted { $0.key < $1.key }.map { productID, candidate in
-            let title = "USB 046d:\(hex(UInt16(productID)))  \(candidate.name)"
-            return ([title] + detail(productID, candidate)).joined(separator: "\n")
-        }.joined(separator: "\n\n")
+    public struct Report: Sendable, Equatable {
+        public let text: String
+        /// 至少读到了一只设备的信息，值得提交。
+        public let isUseful: Bool
     }
 
-    private static func detail(_ productID: Int, _ candidate: Candidate) -> [String] {
-        if candidate.name.localizedCaseInsensitiveContains("receiver") {
-            return ["无线接收器，请改用 USB 线连接鼠标 / Wireless receiver. Connect the mouse with a USB cable instead"]
+    /// 检测所有已连接的罗技设备。
+    public static func report() async -> Report {
+        await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: makeReport()) }
         }
-        guard candidate.hasHIDPP else { return ["没有 HID++ 接口 / No HID++ interface"] }
+    }
+
+    private static func makeReport() -> Report {
+        let found = candidates().sorted { $0.key < $1.key }
+        guard !found.isEmpty else { return Report(text: "没有找到罗技设备 / No Logitech device found", isUseful: false) }
+        var isUseful = false
+        let sections = found.map { productID, candidate in
+            let title = "USB 046d:\(hex(UInt16(productID)))  \(candidate.name)"
+            let (lines, answered) = detail(productID, candidate)
+            if answered { isUseful = true }
+            return ([title] + lines).joined(separator: "\n")
+        }
+        return Report(text: sections.joined(separator: "\n\n"), isUseful: isUseful)
+    }
+
+    private static func detail(_ productID: Int, _ candidate: Candidate) -> (lines: [String], answered: Bool) {
+        if candidate.name.localizedCaseInsensitiveContains("receiver") {
+            return (["无线接收器，请改用 USB 线连接鼠标 / Wireless receiver. Connect the mouse with a USB cable instead"], false)
+        }
+        guard candidate.hasHIDPP else { return (["没有 HID++ 接口 / No HID++ interface"], false) }
 
         let transport = HIDPPTransport(vendorID: MouseDevice.vendorID, productID: productID)
         var probe = DeviceProbe(productID: productID) { try transport.request(feature: $0, function: $1, $2) }
@@ -219,13 +235,14 @@ extension DeviceProbe {
             let deadline = Date.now + 2
             while !transport.isConnected, .now < deadline { usleep(20_000) }
             try probe.run()
+            return (probe.lines, true)
         } catch MouseError.notPermitted {
-            probe.lines.append("没有权限，请在“系统设置 → 隐私与安全性 → 输入监控”中打开终端，然后重试 / "
-                + "No permission. Turn on Terminal in System Settings → Privacy & Security → Input Monitoring, then try again")
+            probe.lines.append("没有“输入监控”权限，请在系统设置中为运行检测的程序（例如“终端”）打开 / "
+                + "No permission. Turn on Input Monitoring for the app running this check (such as Terminal) in System Settings")
         } catch {
             probe.lines.append("检测中断 / Stopped: \(error.localizedDescription)")
         }
-        return probe.lines
+        return (probe.lines, !probe.indexes.isEmpty)
     }
 
     /// 按产品编号归并，一只设备通常有多个接口。

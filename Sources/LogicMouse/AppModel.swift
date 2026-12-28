@@ -643,6 +643,12 @@ final class AppModel {
 
 #if DEBUG
 extension AppModel {
+    static func demoDisconnected() -> AppModel {
+        let model = AppModel()
+        model.started = true
+        return model
+    }
+
     /// 不连接鼠标的示例数据，用于截图和检查界面。
     static func demo(_ backup: MouseBackup, damaged: Bool = false) throws -> AppModel {
         let model = AppModel()

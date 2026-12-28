@@ -4,24 +4,38 @@ import UniformTypeIdentifiers
 
 struct MainView: View {
     let model: AppModel
+    @State private var showsProbe = false
 
     var body: some View {
         VStack(spacing: 0) {
             switch model.state {
             case .ready(let info): EditorView(model: model, info: info)
             case .needsPermission: PermissionView()
-            case .searching:
-                ContentUnavailableView("没有找到 G502 X", systemImage: "cable.connector",
-                                       description: Text("请用 USB 线连接鼠标，连接后会自动识别。"))
+            case .searching: SearchingView { showsProbe = true }
             case .loading: ProgressView("正在读取鼠标里的配置…")
             case .failed(let message): FailureView(message: message) { Task { await model.reload() } }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showsProbe) { ProbeSheet() }
         .onAppear { model.setWindowVisible(true) }
         .onDisappear {
             model.setWindowVisible(false)
             NSApp.setActivationPolicy(.accessory)
+        }
+    }
+}
+
+private struct SearchingView: View {
+    let probe: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("没有找到 G502 X", systemImage: "cable.connector")
+        } description: {
+            Text("请用 USB 线连接有线版 G502 X，连接后会自动识别。\n用的是其他罗技鼠标？可以检测一下，看看能否支持。")
+        } actions: {
+            Button("检测我的鼠标…", action: probe)
         }
     }
 }
@@ -31,7 +45,7 @@ private struct PermissionView: View {
         ContentUnavailableView {
             Label("需要“输入监控”权限", systemImage: "lock.shield")
         } description: {
-            Text("macOS 要求有此权限才能与鼠标通信。\n请在“系统设置 → 隐私与安全性 → 输入监控”中打开 LogicMouse，然后重新打开本软件。\n本软件只与 G502 X 通信，不读取键盘。")
+            Text("macOS 要求有此权限才能与鼠标通信。\n请在“系统设置 → 隐私与安全性 → 输入监控”中打开 LogicMouse，然后重新打开本软件。\n本软件不读取键盘输入。")
         } actions: {
             Button("打开系统设置") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)

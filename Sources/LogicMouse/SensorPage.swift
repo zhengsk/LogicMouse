@@ -50,7 +50,7 @@ private struct StageOptions: View {
 
     var body: some View {
         ForEach(0..<OnboardProfile.dpiStageCount, id: \.self) { stage in
-            Text(verbatim: "第 \(stage + 1) 档（\(profile[dpiStage: stage])）").tag(stage)
+            Text(verbatim: String(localized: "第 \(stage + 1) 档（\(String(profile[dpiStage: stage]))）")).tag(stage)
         }
     }
 }
@@ -97,7 +97,7 @@ private struct DPIStageRow: View {
     }
 
     private var tags: String {
-        [isActive ? "使用中" : nil, isDefault ? "默认" : nil, isShift ? "瞄准" : nil].compactMap(\.self).joined(separator: " · ")
+        [isActive ? String(localized: "使用中") : nil, isDefault ? String(localized: "默认") : nil, isShift ? String(localized: "瞄准") : nil].compactMap(\.self).joined(separator: " · ")
     }
 
     private func commit(_ raw: Int) {

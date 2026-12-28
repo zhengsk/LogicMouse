@@ -174,8 +174,8 @@ private struct AddStepMenu: View {
         .fixedSize()
         .sheet(isPresented: $asksForText) {
             TextPrompt(title: "输入文字", placeholder: "例如：hello@example.com",
-                       note: "支持英文、数字和符号。鼠标是模拟按键，执行时请切换到英文输入法。",
-                       validate: { MacroText.steps(for: $0) == nil ? "含有键盘无法直接输入的字符（例如中文）。" : nil }) {
+                       note: String(localized: "支持英文、数字和符号。鼠标是模拟按键，执行时请切换到英文输入法。"),
+                       validate: { MacroText.steps(for: $0) == nil ? String(localized: "含有键盘无法直接输入的字符（例如中文）。") : nil }) {
                 add(MacroText.steps(for: $0) ?? [])
             }
         }
@@ -251,7 +251,7 @@ private struct EditorButtons: View {
 struct IntegerField: View {
     static let maximumDelay = 60_000
 
-    let label: String
+    let label: LocalizedStringKey
     let value: Int
     let range: ClosedRange<Int>
     let onChange: (Int) -> Void

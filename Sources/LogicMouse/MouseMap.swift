@@ -153,13 +153,14 @@ private struct CalloutCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         if !callout.tag.isEmpty { Text(callout.tag).font(.caption2.monospaced().bold()) }
-                        Text(callout.name).font(.caption)
+                        Text(callout.name).font(.caption).lineLimit(1)
                     }
                     .foregroundStyle(.secondary)
                     Text(callout.action)
                         .fontWeight(callout.isCustom ? .semibold : .regular)
                         .foregroundStyle(callout.isSet ? .primary : .tertiary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

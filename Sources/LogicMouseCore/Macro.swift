@@ -43,7 +43,7 @@ public struct MacroStep: Codable, Hashable, Sendable, Identifiable {
     public var title: String {
         switch kind {
         case .click(let mods, let mask): mods.symbols + ActionCatalog.title(for: .mouse(mask))
-        case .delay(let ms): "等待 \(ms) 毫秒"
+        case .delay(let ms): String(localized: "等待 \(ms) 毫秒")
         default: binding.map(ActionCatalog.title(for:)) ?? ""
         }
     }
@@ -138,8 +138,8 @@ public struct Macro: Codable, Hashable, Sendable, Identifiable {
 
     /// 返回不能写入的原因；可以写入时为 nil。
     public var problem: String? {
-        if !steps.contains(where: { !$0.isDelay }) { return "至少需要一个按键或点击。" }
-        if program.count > Self.capacity { return "步骤太多，超出了一个宏的存储空间。" }
+        if !steps.contains(where: { !$0.isDelay }) { return String(localized: "至少需要一个按键或点击。") }
+        if program.count > Self.capacity { return String(localized: "步骤太多，超出了一个宏的存储空间。") }
         return nil
     }
 
@@ -190,11 +190,11 @@ public struct MacroTemplate: Identifiable, Sendable {
     }
 
     public static let all: [MacroTemplate] = [
-        .init(name: "全选并复制", symbol: "doc.on.doc", mode: .once, gap: 50, kinds: [.key(.command, 0x04), .key(.command, 0x06)]),
-        .init(name: "双击选词并复制", symbol: "text.cursor", mode: .once, gap: 50,
+        .init(name: String(localized: "全选并复制"), symbol: "doc.on.doc", mode: .once, gap: 50, kinds: [.key(.command, 0x04), .key(.command, 0x06)]),
+        .init(name: String(localized: "双击选词并复制"), symbol: "text.cursor", mode: .once, gap: 50,
               kinds: [.click([], 1), .click([], 1), .delay(120), .key(.command, 0x06)]),
-        .init(name: "粘贴并回车", symbol: "return", mode: .once, gap: 80, kinds: [.key(.command, 0x19), .key([], 0x28)]),
-        .init(name: "按住连点左键", symbol: "cursorarrow.click.2", mode: .whileHeld, gap: 60, kinds: [.click([], 1)]),
+        .init(name: String(localized: "粘贴并回车"), symbol: "return", mode: .once, gap: 80, kinds: [.key(.command, 0x19), .key([], 0x28)]),
+        .init(name: String(localized: "按住连点左键"), symbol: "cursorarrow.click.2", mode: .whileHeld, gap: 60, kinds: [.click([], 1)]),
     ]
 }
 

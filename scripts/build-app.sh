@@ -24,9 +24,11 @@ if [[ ! -f build/AppIcon.icns || scripts/make-icon.swift -nt build/AppIcon.icns 
     iconutil -c icns "$ICONSET" -o build/AppIcon.icns
 fi
 cp build/AppIcon.icns "$APP/Contents/Resources/"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 if [[ -z ${SIGN_ID:-} ]]; then
-    SIGN_ID=$(security find-identity -v -p codesigning | awk '/Developer ID Application|Apple Development/ {print $2; exit}')
+    # 优先用发布证书：与安装包一致，已有的系统授权继续有效。
+    SIGN_ID=$(security find-identity -v -p codesigning | awk '/Developer ID Application/ {id=$2; exit} /Apple Development/ && !dev {dev=$2} END {print id ? id : dev}')
 fi
 codesign --force --options runtime --sign "${SIGN_ID:--}" "$APP"
 codesign --verify --strict "$APP"

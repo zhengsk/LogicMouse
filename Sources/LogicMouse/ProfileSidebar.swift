@@ -37,11 +37,11 @@ struct ProfileSidebar: View {
     private struct RenameTarget: Identifiable { let id: Int }
 
     private func status(_ profile: EditableProfile, _ rules: [AppRule]) -> String {
-        if profile.isDamaged { return "内容已损坏" }
-        if profile.number == model.activeProfile { return "使用中" }
-        if !rules.isEmpty { return "切换到应用时启用" }
-        if !model.book.rules.isEmpty, profile.number == model.book.defaultProfile { return "其他应用的默认配置" }
-        return profile.enabled ? "已启用" : "未启用"
+        if profile.isDamaged { return String(localized: "内容已损坏") }
+        if profile.number == model.activeProfile { return String(localized: "使用中") }
+        if !rules.isEmpty { return String(localized: "切换到应用时启用") }
+        if !model.book.rules.isEmpty, profile.number == model.book.defaultProfile { return String(localized: "其他应用的默认配置") }
+        return profile.enabled ? String(localized: "已启用") : String(localized: "未启用")
     }
 }
 
@@ -120,8 +120,8 @@ enum AppChooser {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(filePath: "/Applications")
-        panel.message = "选择一个应用。切换到它时，鼠标会自动换成对应的配置。"
-        panel.prompt = "添加"
+        panel.message = String(localized: "选择一个应用。切换到它时，鼠标会自动换成对应的配置。")
+        panel.prompt = String(localized: "添加")
         guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return nil }
         return AppRule(bundleID: id, name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
                        path: url.path, profile: profile)

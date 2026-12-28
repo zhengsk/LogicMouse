@@ -137,20 +137,20 @@ public actor MouseDevice {
         for feature in Feature.allCases {
             let id = feature.rawValue
             let index = try request(0, 0, [UInt8(id >> 8), UInt8(id & 0xFF)], attempts: 3)[0]
-            guard index != 0 else { throw MouseError.unsupported("缺少功能 0x\(String(id, radix: 16))") }
+            guard index != 0 else { throw MouseError.unsupported(String(localized: "缺少功能 0x\(String(id, radix: 16))")) }
             features[feature] = index
         }
 
         let onboard = OnboardDescription(try call(.onboard, 0))
         guard onboard.isCompatible else {
-            throw MouseError.unsupported("板载内存格式不符（格式 \(onboard.profileFormat)，\(onboard.buttonCount) 键，扇区 \(onboard.sectorSize) 字节）")
+            throw MouseError.unsupported(String(localized: "板载内存格式不符（格式 \(onboard.profileFormat)，\(onboard.buttonCount) 键，扇区 \(onboard.sectorSize) 字节）"))
         }
 
         let length = Int(try call(.name, 0)[0])
         var name: [UInt8] = []
         while name.count < length { name += try call(.name, 1, [UInt8(name.count)]) }
 
-        guard let dpi = DPIRange(reply: try call(.dpi, 1, [0])) else { throw MouseError.unsupported("无法读取 DPI 范围") }
+        guard let dpi = DPIRange(reply: try call(.dpi, 1, [0])) else { throw MouseError.unsupported(String(localized: "无法读取 DPI 范围")) }
         let rates = try call(.reportRate, 0)[0]
         let info = MouseInfo(
             name: String(decoding: name.prefix(length), as: UTF8.self),
@@ -191,7 +191,7 @@ public actor MouseDevice {
 
     public func readProfiles() throws -> [StoredProfile] {
         let entries = ProfileDirectory(sector: try readSector(0)).entries(limit: profileLimit)
-        guard !entries.isEmpty else { throw MouseError.unsupported("鼠标里没有可用的板载配置") }
+        guard !entries.isEmpty else { throw MouseError.unsupported(String(localized: "鼠标里没有可用的板载配置")) }
         return try entries.enumerated().map { index, entry in
             let profile = OnboardProfile(sector: try readSector(entry.sector))
             return StoredProfile(number: index + 1, sector: entry.sector, enabled: entry.enabled,
@@ -203,24 +203,24 @@ public actor MouseDevice {
     public func factoryProfile() throws -> OnboardProfile {
         // 出厂扇区没有写校验和，补上后再解析。
         guard let profile = OnboardProfile(sector: CRC16.sealed(try readSector(0x0101))) else {
-            throw MouseError.invalidProfile("无法读取出厂配置。")
+            throw MouseError.invalidProfile(String(localized: "无法读取出厂配置。"))
         }
         return profile
     }
 
     public func write(_ profile: OnboardProfile, number: Int) throws {
         guard profile.hasLeftClick else {
-            throw MouseError.invalidProfile("普通层至少要保留一个“左键点击”，否则鼠标将无法点击。")
+            throw MouseError.invalidProfile(String(localized: "普通层至少要保留一个“左键点击”，否则鼠标将无法点击。"))
         }
         let entries = ProfileDirectory(sector: try readSector(0)).entries(limit: profileLimit)
-        guard entries.indices.contains(number - 1) else { throw MouseError.invalidProfile("没有第 \(number) 套配置。") }
+        guard entries.indices.contains(number - 1) else { throw MouseError.invalidProfile(String(localized: "没有第 \(number) 套配置。")) }
         try writeSector(entries[number - 1].sector, profile.sector)
     }
 
     public func setProfile(_ number: Int, enabled: Bool) throws {
         var directory = ProfileDirectory(sector: try readSector(0))
         guard directory.entries(limit: profileLimit).indices.contains(number - 1) else {
-            throw MouseError.invalidProfile("没有第 \(number) 套配置。")
+            throw MouseError.invalidProfile(String(localized: "没有第 \(number) 套配置。"))
         }
         directory.setEnabled(enabled, at: number - 1)
         try writeSector(0, directory.raw)
@@ -244,7 +244,7 @@ public actor MouseDevice {
     public func write(_ macro: Macro) throws {
         guard let info else { throw MouseError.notConnected }
         guard MacroLibrary.pages.contains(macro.page), Int(macro.page) < info.sectorCount else {
-            throw MouseError.invalidProfile("宏的存储位置无效。")
+            throw MouseError.invalidProfile(String(localized: "宏的存储位置无效。"))
         }
         try writeSector(UInt16(macro.page), try macro.sector())
     }
@@ -252,7 +252,7 @@ public actor MouseDevice {
     /// 写入并回读校验；内容相同时跳过，减少闪存擦写。
     public func writeSector(_ sector: UInt16, _ data: [UInt8]) throws {
         guard data.count == OnboardProfile.sectorSize, CRC16.isValid(data) else {
-            throw MouseError.invalidProfile("要写入的内容校验和不正确，已取消。")
+            throw MouseError.invalidProfile(String(localized: "要写入的内容校验和不正确，已取消。"))
         }
         if try readSector(sector) == data { return }
 
@@ -292,11 +292,11 @@ public actor MouseDevice {
 
     public func restore(_ backup: MouseBackup) throws {
         guard let info, backup.device == info.name else {
-            throw MouseError.invalidProfile("这份备份属于另一只鼠标（\(backup.device)）。")
+            throw MouseError.invalidProfile(String(localized: "这份备份属于另一只鼠标（\(backup.device)）。"))
         }
         let sectors = try backup.decoded()
         guard sectors.keys.allSatisfy({ (0..<info.sectorCount).contains($0) }) else {
-            throw MouseError.invalidProfile("备份文件里有超出范围的扇区。")
+            throw MouseError.invalidProfile(String(localized: "备份文件里有超出范围的扇区。"))
         }
         // 目录（0 号扇区）最后写，中途失败时原有目录仍然可用。
         for (sector, data) in sectors.sorted(by: { $0.key > $1.key }) {
@@ -319,7 +319,7 @@ public struct MouseBackup: Codable, Sendable, Hashable {
                 UInt8(String(decoding: digits[$0...$0 + 1], as: UTF8.self), radix: 16)
             }
             guard digits.count == OnboardProfile.sectorSize * 2, CRC16.isValid(bytes) else {
-                throw MouseError.invalidProfile("备份文件已损坏。")
+                throw MouseError.invalidProfile(String(localized: "备份文件已损坏。"))
             }
             return bytes
         }

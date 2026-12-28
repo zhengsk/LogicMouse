@@ -208,7 +208,7 @@ private struct MacroList: View {
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                     .padding(EdgeInsets(top: macros.isEmpty ? 4 : 14, leading: 8, bottom: 3, trailing: 8))
-                NewMacroRow(title: "空白宏", symbol: "plus") { create(nil) }
+                NewMacroRow(title: String(localized: "空白宏"), symbol: "plus") { create(nil) }
                 ForEach(MacroTemplate.all) { template in
                     NewMacroRow(title: template.name, symbol: template.symbol) { create(template) }
                 }
@@ -303,7 +303,7 @@ struct CustomActions: View {
 }
 
 private struct CustomButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     let action: () -> Void
 
@@ -315,8 +315,8 @@ private struct CustomButton: View {
 }
 
 struct TextPrompt: View {
-    let title: String
-    let placeholder: String
+    let title: LocalizedStringKey
+    let placeholder: LocalizedStringKey
     var initial = ""
     var note: String?
     /// 返回不能使用的原因；可以使用时为 nil。

@@ -182,7 +182,7 @@ private struct DPIMenu: View {
         Menu {
             Picker("DPI 档位", selection: Binding(get: { dpi?.stage ?? -1 }, set: { select($0) })) {
                 ForEach(stages.indices, id: \.self) { stage in
-                    Text(verbatim: "第 \(stage + 1) 档 · \(stages[stage]) DPI").tag(stage)
+                    Text(verbatim: String(localized: "第 \(stage + 1) 档 · \(String(stages[stage])) DPI")).tag(stage)
                 }
             }
             .pickerStyle(.inline)
@@ -238,7 +238,7 @@ private struct BackupMenu: View {
     private func export() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "G502X-备份.json"
+        panel.nameFieldStringValue = String(localized: "G502X-备份.json")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await model.exportBackup(to: url) }
     }
@@ -246,8 +246,8 @@ private struct BackupMenu: View {
     private func importBackup() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        panel.message = "鼠标里现有的全部配置和宏会被备份内容覆盖。"
-        panel.prompt = "还原"
+        panel.message = String(localized: "鼠标里现有的全部配置和宏会被备份内容覆盖。")
+        panel.prompt = String(localized: "还原")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await model.restoreBackup(from: url) }
     }

@@ -118,7 +118,7 @@ final class MXModel {
                     return
                 } catch {
                     guard !Task.isCancelled else { return }
-                    if attempt == 4 { problem = "无法设置鼠标：\(error.localizedDescription)" }
+                    if attempt == 4 { problem = String(localized: "无法设置鼠标：\(error.localizedDescription)") }
                     try? await Task.sleep(for: .seconds(attempt))
                 }
             }

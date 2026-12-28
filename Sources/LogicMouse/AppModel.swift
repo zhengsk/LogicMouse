@@ -148,7 +148,7 @@ final class AppModel {
         if profileChanged {
             overlay.show(title: book.name(of: number), detail: "\(next.value) DPI")
         } else if let previous, previous != next {
-            overlay.show(title: "\(next.value) DPI", detail: "第 \(next.stage + 1) 档")
+            overlay.show(title: "\(next.value) DPI", detail: String(localized: "第 \(next.stage + 1) 档"))
         }
     }
 
@@ -216,7 +216,7 @@ final class AppModel {
         }
         guard notice?.isError != true else { return }
         await reload()
-        show("已把保存的设置写进鼠标", isError: false)
+        show(String(localized: "已把保存的设置写进鼠标"), isError: false)
     }
 
     /// 保留鼠标现有内容，并以它作为新的副本。
@@ -230,7 +230,7 @@ final class AppModel {
     /// 用出厂内容修复损坏的配置。
     func repair(_ number: Int) async {
         guard let profile = profiles.first(where: { $0.number == number }) else { return }
-        await perform(success: "已修复“\(book.name(of: number))”") {
+        await perform(success: String(localized: "已修复“\(book.name(of: number))”")) {
             try await self.mouse.write(profile.draft, number: number)
             self.markSaved(profile)
             await self.updateCopy()
@@ -317,7 +317,7 @@ final class AppModel {
 
     func bind(_ action: SoftwareAction) {
         guard let trigger = actions.assign(action, inUse: bindingsInUse) else {
-            show("可用的触发键已用完，请先清理一些“打开/运行”动作。", isError: true)
+            show(String(localized: "可用的触发键已用完，请先清理一些“打开/运行”动作。"), isError: true)
             return
         }
         bind(trigger.binding)
@@ -340,7 +340,7 @@ final class AppModel {
     /// 为新宏预留一个存储位置；保存之前不会写入任何内容。
     func newMacro(_ template: MacroTemplate?) -> Macro? {
         guard let page = macros.freePage(avoiding: bindingsInUse) else {
-            show("鼠标最多保存 \(MacroLibrary.pages.count) 个宏，请先删除不用的。", isError: true)
+            show(String(localized: "鼠标最多保存 \(MacroLibrary.pages.count) 个宏，请先删除不用的。"), isError: true)
             return nil
         }
         return template?.macro(page: page) ?? Macro(name: "", page: page)
@@ -350,7 +350,7 @@ final class AppModel {
     func save(_ macro: Macro, bind shouldBind: Bool) {
         var macro = macro
         macro.name = macro.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if macro.name.isEmpty { macro.name = "宏 \(macro.page - MacroLibrary.pages.lowerBound + 1)" }
+        if macro.name.isEmpty { macro.name = String(localized: "宏 \(macro.page - MacroLibrary.pages.lowerBound + 1)") }
         do { try updateMacros { $0.save(macro) } } catch { return show(error.localizedDescription, isError: true) }
         pendingMacros.insert(macro.id)
         if shouldBind { bind(macro.binding) }
@@ -394,7 +394,7 @@ final class AppModel {
     // MARK: 写入鼠标
 
     func save() async {
-        await perform(success: "已写入鼠标") {
+        await perform(success: String(localized: "已写入鼠标")) {
             // 先存动作表再写鼠标：中途失败时，鼠标发出的触发键仍能找到对应动作。
             try self.applyActions()
             try await self.rememberDPI()
@@ -422,9 +422,9 @@ final class AppModel {
 
     /// 手动选用一套配置。有应用规则时，它同时成为其他应用的默认配置。
     func activate(_ number: Int) async {
-        await perform(success: "已切换到“\(book.name(of: number))”") {
+        await perform(success: String(localized: "已切换到“\(book.name(of: number))”")) {
             if self.profiles.contains(where: { $0.number == number && $0.isDamaged }) {
-                throw MouseError.invalidProfile("“\(self.book.name(of: number))”的内容已损坏，请先修复。")
+                throw MouseError.invalidProfile(String(localized: "“\(self.book.name(of: number))”的内容已损坏，请先修复。"))
             }
             if !self.book.rules.isEmpty { try self.updateBook { $0.defaultProfile = number } }
             try await self.enable(number)
@@ -496,7 +496,7 @@ final class AppModel {
             } catch MouseError.blockedBySystem {
                 // 解锁通知会再触发一次。
             } catch {
-                show("自动切换配置失败：\(error.localizedDescription)", isError: true)
+                show(String(localized: "自动切换配置失败：\(error.localizedDescription)"), isError: true)
             }
         }
     }
@@ -505,7 +505,7 @@ final class AppModel {
     func addProfile(for app: AppRule) async {
         guard let free = profiles.first(where: { !$0.enabled && $0.number != activeProfile && book.rules(for: $0.number).isEmpty }),
               let source = profiles.first(where: { $0.number == book.defaultProfile ?? activeProfile }) else {
-            show("5 套配置都已使用。可以先选中一套，再把“\(app.name)”添加进去。", isError: true)
+            show(String(localized: "5 套配置都已使用。可以先选中一套，再把“\(app.name)”添加进去。"), isError: true)
             return
         }
         var rule = app
@@ -518,7 +518,7 @@ final class AppModel {
     }
 
     func assign(_ rule: AppRule) async {
-        await perform(success: "切换到“\(rule.name)”时会使用这套配置") {
+        await perform(success: String(localized: "切换到“\(rule.name)”时会使用这套配置")) {
             // 未启用的配置无法被选用。
             try await self.enable(rule.profile)
             try self.updateBook {
@@ -581,7 +581,7 @@ final class AppModel {
     }
 
     func exportBackup(to url: URL) async {
-        await perform(success: "备份已保存") {
+        await perform(success: String(localized: "备份已保存")) {
             var backup = try await self.mouse.makeBackup()
             backup.macros = self.macros
             try backup.save(to: url)
@@ -605,7 +605,7 @@ final class AppModel {
         }
         if notice?.isError != true {
             await reload()
-            show("已从备份还原", isError: false)
+            show(String(localized: "已从备份还原"), isError: false)
         }
     }
 
@@ -665,7 +665,7 @@ extension AppModel {
         model.dpi = .init(stage: 2, value: 1600)
         model.book.defaultProfile = 2
         model.book.assign(.init(bundleID: "com.apple.Safari", name: "Safari", path: "/Applications/Safari.app", profile: 3))
-        model.book.rename(3, to: "浏览器")
+        model.book.rename(3, to: String(localized: "浏览器"))
         for (index, template) in MacroTemplate.all.enumerated() { model.macros.save(template.macro(page: UInt8(6 + index))) }
         model.profiles[1].draft[.normal, 8] = model.macros.macros[0].binding
         model.profiles[1].saved = model.profiles[1].draft

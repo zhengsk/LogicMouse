@@ -4,11 +4,11 @@ import SwiftUI
 extension MXButton {
     var name: String {
         switch self {
-        case .middle: "滚轮按下"
-        case .back: "侧键（后）"
-        case .forward: "侧键（前）"
-        case .gesture: "拇指手势键"
-        case .wheelMode: "滚轮模式键"
+        case .middle: String(localized: "滚轮按下")
+        case .back: String(localized: "侧键（后）")
+        case .forward: String(localized: "侧键（前）")
+        case .gesture: String(localized: "拇指手势键")
+        case .wheelMode: String(localized: "滚轮模式键")
         }
     }
 
@@ -18,10 +18,10 @@ extension MXButton {
 private extension MXAction? {
     var title: String {
         switch self {
-        case .binding(.unset): "无动作"
+        case .binding(.unset): String(localized: "无动作")
         case .binding(let binding): ActionCatalog.title(for: binding)
         case .software(let action): action.title
-        case nil: "鼠标默认功能"
+        case nil: String(localized: "鼠标默认功能")
         }
     }
 

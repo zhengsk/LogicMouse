@@ -8,16 +8,16 @@ enum ActionRunner {
         case .openApp(let path):
             NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: .init()) { _, error in
                 guard let message = error?.localizedDescription else { return }
-                Task { @MainActor in onError("无法打开应用：\(message)") }
+                Task { @MainActor in onError(String(localized: "无法打开应用：\(message)")) }
             }
         case .openURL(let text):
             guard let url = URL(string: text), url.scheme != nil, NSWorkspace.shared.open(url) else {
-                return onError("无法打开网址：\(text)")
+                return onError(String(localized: "无法打开网址：\(text)"))
             }
         case .runShortcut(let name):
-            launch("/usr/bin/shortcuts", ["run", name], label: "快捷指令“\(name)”", onError)
+            launch("/usr/bin/shortcuts", ["run", name], label: String(localized: "快捷指令“\(name)”"), onError)
         case .shell(let command):
-            launch("/bin/zsh", ["-lc", command], label: "命令", onError)
+            launch("/bin/zsh", ["-lc", command], label: String(localized: "命令"), onError)
         }
     }
 
@@ -31,8 +31,8 @@ enum ActionRunner {
         process.standardError = FileHandle.nullDevice
         process.terminationHandler = { finished in
             let status = finished.terminationStatus
-            if status != 0 { Task { @MainActor in onError("\(label)执行失败（退出码 \(status)）") } }
+            if status != 0 { Task { @MainActor in onError(String(localized: "\(label)执行失败（退出码 \(status)）")) } }
         }
-        do { try process.run() } catch { onError("\(label)无法启动：\(error.localizedDescription)") }
+        do { try process.run() } catch { onError(String(localized: "\(label)无法启动：\(error.localizedDescription)")) }
     }
 }

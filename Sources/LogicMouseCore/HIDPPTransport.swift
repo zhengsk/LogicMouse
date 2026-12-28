@@ -13,14 +13,14 @@ public enum MouseError: LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notConnected: "没有找到鼠标，请检查 USB 连接。"
-        case .notPermitted: "没有“输入监控”权限，无法与鼠标通信。"
-        case .timeout: "鼠标没有响应。"
-        case .blockedBySystem: "锁屏或输入密码时系统不允许访问鼠标，稍后会自动重试。"
-        case .ioFailure(let code): "USB 通信失败（0x\(String(UInt32(bitPattern: code), radix: 16))）。"
-        case .protocolError(let code): "鼠标拒绝了请求（错误 \(code)）。"
-        case .unsupported(let reason): "不支持这只鼠标：\(reason)"
-        case .verifyFailed: "写入后回读的内容不一致。"
+        case .notConnected: String(localized: "没有找到鼠标，请检查 USB 连接。")
+        case .notPermitted: String(localized: "没有“输入监控”权限，无法与鼠标通信。")
+        case .timeout: String(localized: "鼠标没有响应。")
+        case .blockedBySystem: String(localized: "锁屏或输入密码时系统不允许访问鼠标，稍后会自动重试。")
+        case .ioFailure(let code): String(localized: "USB 通信失败（0x\(String(UInt32(bitPattern: code), radix: 16))）。")
+        case .protocolError(let code): String(localized: "鼠标拒绝了请求（错误 \(code)）。")
+        case .unsupported(let reason): String(localized: "不支持这只鼠标：\(reason)")
+        case .verifyFailed: String(localized: "写入后回读的内容不一致。")
         case .invalidProfile(let reason): reason
         }
     }

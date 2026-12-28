@@ -26,10 +26,10 @@ public struct PhysicalButton: Identifiable, Hashable, Sendable {
         }
     }
 
-    init(_ index: Int, _ tag: String, _ name: String, gShiftOnly: Bool = false) {
+    init(_ index: Int, _ tag: String, _ name: String.LocalizationValue, gShiftOnly: Bool = false) {
         self.index = index
         self.tag = tag
-        self.name = name
+        self.name = String(localized: name)
         self.gShiftOnly = gShiftOnly
     }
 

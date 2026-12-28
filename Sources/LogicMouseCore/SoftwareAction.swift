@@ -10,10 +10,10 @@ public enum SoftwareAction: Codable, Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .openApp(let path): "打开 " + URL(filePath: path).deletingPathExtension().lastPathComponent
-        case .openURL(let url): "打开 " + url
-        case .runShortcut(let name): "快捷指令：" + name
-        case .shell(let command): "命令：" + command
+        case .openApp(let path): String(localized: "打开 ") + URL(filePath: path).deletingPathExtension().lastPathComponent
+        case .openURL(let url): String(localized: "打开 ") + url
+        case .runShortcut(let name): String(localized: "快捷指令：") + name
+        case .shell(let command): String(localized: "命令：") + command
         }
     }
 

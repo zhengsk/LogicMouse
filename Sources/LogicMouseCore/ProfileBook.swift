@@ -25,7 +25,7 @@ public struct ProfileBook: Codable, Hashable, Sendable {
 
     public init() {}
 
-    public func name(of profile: Int) -> String { names[profile] ?? "配置 \(profile)" }
+    public func name(of profile: Int) -> String { names[profile] ?? String(localized: "配置 \(profile)") }
 
     public mutating func rename(_ profile: Int, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

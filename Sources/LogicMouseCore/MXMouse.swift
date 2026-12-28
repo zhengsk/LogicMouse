@@ -90,13 +90,13 @@ public actor MXMouse {
         for feature in Feature.allCases {
             let id = feature.rawValue
             let index = try request(0, 0, [UInt8(id >> 8), UInt8(id & 0xFF)])[0]
-            guard index != 0 else { throw MouseError.unsupported("缺少功能 0x\(String(id, radix: 16))") }
+            guard index != 0 else { throw MouseError.unsupported(String(localized: "缺少功能 0x\(String(id, radix: 16))")) }
             features[feature] = index
         }
         let length = Int(try call(.name, 0)[0])
         var name: [UInt8] = []
         while name.count < length { name += try call(.name, 1, [UInt8(name.count)]) }
-        guard let dpi = DPIRange(reply: try call(.dpi, 1, [0])) else { throw MouseError.unsupported("无法读取 DPI 范围") }
+        guard let dpi = DPIRange(reply: try call(.dpi, 1, [0])) else { throw MouseError.unsupported(String(localized: "无法读取 DPI 范围")) }
         return MXInfo(name: String(decoding: name.prefix(length), as: UTF8.self).replacing("Wireless Mouse ", with: ""),
                       dpiRange: dpi.range, dpiStep: dpi.step)
     }

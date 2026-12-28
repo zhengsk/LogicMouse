@@ -106,7 +106,7 @@ private struct MenuContent: View {
 
     var body: some View {
         if let info = mx.info {
-            Text(mx.isConnected ? mx.dpi.map { "\(info.name) · \($0) DPI" } ?? info.name : "\(info.name) · 未连接")
+            Text(mx.isConnected ? mx.dpi.map { "\(info.name) · \($0) DPI" } ?? info.name : String(localized: "\(info.name) · 未连接"))
         }
         // 只用 MX 时不提示没有连接 G502 X。
         if mx.info == nil || model.state != .searching { MenuStatus(model: model) }
@@ -114,9 +114,23 @@ private struct MenuContent: View {
         Button("打开配置窗口…") { model.requestWindow() }
         Toggle("切换 DPI 或配置时显示提示", isOn: Binding(get: { model.book.showsOverlay }, set: model.setShowsOverlay))
         LoginItemToggle()
+        LanguageMenu()
         Divider()
         Button("退出 LogicMouse") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+}
+
+private struct LanguageMenu: View {
+    var body: some View {
+        // 同时写出两种语言，选错了也能找回来。
+        Picker(selection: Binding(get: { AppLanguage.current }, set: { AppLanguage.change(to: $0) })) {
+            Text("跟随系统").tag(AppLanguage.system)
+            Text(verbatim: "简体中文").tag(AppLanguage.chinese)
+            Text(verbatim: "English").tag(AppLanguage.english)
+        } label: {
+            Text(verbatim: "语言 / Language")
+        }
     }
 }
 

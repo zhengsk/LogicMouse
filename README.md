@@ -1,12 +1,25 @@
 # LogicMouse
 
+简体中文 | [English](README.en.md)
+
 罗技 G502 X（有线版）的轻量 macOS 配置工具，用来替代 G HUB。
 
 按键、宏、DPI 和回报率直接写进鼠标的板载内存，由鼠标自己执行。设置好以后，退出软件或换一台电脑都照样有效。
 
-> **English:** A lightweight, native macOS configurator for the wired Logitech G502 X. It writes button mappings, macros, DPI and report rate straight to the mouse's onboard memory, so they keep working without the app running. The interface is in Chinese only for now.
-
 ![按键设置](docs/buttons.png)
+
+## 为什么做这个软件
+
+我的 G502 X 原本用官方的 G HUB 设置。但它实在太大了，在我的电脑上也不稳定，自定义按键经常失效。我只是想改几个按键，所以写了 LogicMouse。
+
+- **小**：安装包不到 3 MB，装好约 6 MB。
+- **设置存在鼠标里**：按键、宏和 DPI 不依赖后台程序，退出软件也不会失效。
+- **为 Mac 设计**：原生 macOS 应用，动作库里直接有复制、调度中心、切换桌面等常用操作。
+- **不联网**：不需要账号，数据只保存在本机。
+- **不怕改坏**：首次连接时自动备份，每次写入后都会核对，随时可以还原。
+- **开源**：MIT 许可证，代码都在这里。
+
+它只支持一款鼠标，也没有 G HUB 的云端配置和游戏联动。如果你需要这些，或者用的是其他型号，请继续使用 G HUB。
 
 ## 支持的鼠标
 

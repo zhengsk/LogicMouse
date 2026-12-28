@@ -34,10 +34,11 @@ public enum TransportEvent: Sendable {
 /// 与鼠标收发 HID++ 2.0 长报文（20 字节）。
 /// HID 回调在 `hidQueue` 上执行；`request` 会阻塞调用线程，不能在 `hidQueue` 或主线程上调用。
 final class HIDPPTransport: @unchecked Sendable {
-    /// HID++ 长报文所在的接口。
-    static let usagePage = 0xFF00, usage = 0x0002
+    /// HID++ 长报文所在的接口：前者用于 USB，后者用于蓝牙。
+    static let interfaces = [(usagePage: 0xFF00, usage: 0x0002), (usagePage: 0xFF43, usage: 0x0202)]
     private static let reportID: UInt8 = 0x11
-    private static let wiredIndex: UInt8 = 0xFF
+    /// 直接连接（USB 线或蓝牙）的设备编号；接收器下的设备是 1…6，暂不支持。
+    private static let directIndex: UInt8 = 0xFF
 
     /// G502 X 偶尔（约千分之一）会丢失 USB 控制传输的完成状态：报文已处理、回复也已送达，
     /// 但 IOHIDDeviceSetReport 要等 5 秒才返回超时，期间的下一笔请求也被推迟。
@@ -65,12 +66,14 @@ final class HIDPPTransport: @unchecked Sendable {
     init(vendorID: Int, productID: Int) {
         (events, continuation) = AsyncStream.makeStream()
         manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
-        IOHIDManagerSetDeviceMatching(manager, [
-            kIOHIDVendorIDKey: vendorID,
-            kIOHIDProductIDKey: productID,
-            kIOHIDDeviceUsagePageKey: Self.usagePage,
-            kIOHIDDeviceUsageKey: Self.usage,
-        ] as CFDictionary)
+        IOHIDManagerSetDeviceMatchingMultiple(manager, Self.interfaces.map {
+            [
+                kIOHIDVendorIDKey: vendorID,
+                kIOHIDProductIDKey: productID,
+                kIOHIDDeviceUsagePageKey: $0.usagePage,
+                kIOHIDDeviceUsageKey: $0.usage,
+            ]
+        } as CFArray)
     }
 
     /// 只能调用一次。释放实例前必须先调用 `stop`，否则系统会中止程序。
@@ -157,7 +160,7 @@ final class HIDPPTransport: @unchecked Sendable {
         }
         guard target != nil else { throw .notConnected }
 
-        let report = [Self.reportID, Self.wiredIndex, feature, functionAndID]
+        let report = [Self.reportID, Self.directIndex, feature, functionAndID]
             + parameters + [UInt8](repeating: 0, count: 16 - parameters.count)
         sendQueue.async { self.send(report, feature: feature, functionAndID: functionAndID) }
 

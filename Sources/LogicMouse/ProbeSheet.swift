@@ -25,7 +25,7 @@ struct ProbeSheet: View {
             if let report {
                 Text(report.isUseful
                     ? "把报告提交到 GitHub，并写上鼠标型号。能否支持要看检测结果，还需要用实物测试。"
-                    : "没有读到鼠标信息。请用 USB 线连接鼠标（不要用无线接收器），退出 G HUB 后重新检测。")
+                    : "没有读到鼠标信息。请用 USB 线或蓝牙连接鼠标（不要用无线接收器），退出 G HUB 后重新检测。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

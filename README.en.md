@@ -44,7 +44,7 @@ Whether a mouse can be supported depends on the result, and someone with the act
 
 The check only reads the model, feature list, memory format and factory profiles. It never writes to the mouse. The report doesn't include the serial number or any buttons and macros you have set, so it is safe to post publicly.
 
-If you build from source, `swift run lmctl probe` gives the same report. Quit LogicMouse first, and turn on Terminal under Input Monitoring.
+If you build from source, `swift run lmctl probe` gives the same report. The latest code can also check mice connected over Bluetooth. Quit LogicMouse first, and turn on Terminal under Input Monitoring.
 
 ## Features
 

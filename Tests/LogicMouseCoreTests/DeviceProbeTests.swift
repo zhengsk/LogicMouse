@@ -24,6 +24,8 @@ private final class FakeMouse {
         case (0x2201, 0): [1]
         case (0x2201, 1): [0, 0, 0x64, 0xE0, 0x32, 0x64, 0]
         case (0x8060, 0): [0x8B]
+        case (0x1B04, 0): [2]
+        case (0x1B04, 1): [0, 0x52 + p[0], 0, 0x3A, 0x31, 0, 2, 3, 1]
         case (0x8100, 0): onboard
         case (0x8100, 2): [1]
         // 每个字节等于自己的位置，便于检查拼接。
@@ -47,11 +49,20 @@ private final class FakeMouse {
         #expect(lines.last == "  完全相同，已支持 / identical, supported")
     }
 
+    @Test func listsReprogrammableControls() throws {
+        let mouse = FakeMouse()
+        mouse.features = [0x0001, 0x0005, 0x1B04]
+        let lines = try mouse.probe()
+        #expect(lines.contains("  id 0052 task 003a flags 0131"))
+        #expect(lines.contains("  id 0053 task 003a flags 0131"))
+    }
+
     /// 报告会公开：只能读格式信息和出厂配置，不能碰用户的配置和宏，更不能写入。
     @Test func onlyReadsFactoryData() throws {
         let mouse = FakeMouse()
+        mouse.features.append(0x1B04)
         _ = try mouse.probe()
-        let allowed: [UInt16: Set<UInt8>] = [0: [0, 1], 0x0001: [0, 1], 0x0005: [0, 1], 0x2201: [0, 1], 0x8060: [0], 0x8100: [0, 2, 5]]
+        let allowed: [UInt16: Set<UInt8>] = [0: [0, 1], 0x0001: [0, 1], 0x0005: [0, 1], 0x2201: [0, 1], 0x8060: [0], 0x1B04: [0, 1], 0x8100: [0, 2, 5]]
         for request in mouse.requests {
             #expect(allowed[request.feature]?.contains(request.function) == true)
             if request.feature == 0x8100, request.function == 5 { #expect(request.parameters[0] == 0x01) }
@@ -64,7 +75,7 @@ private final class FakeMouse {
         mouse.features = [0x0001, 0x0005, 0x2202, 0x8061, 0x8100]
         mouse.onboard = [1, 5, 1, 5, 1, 8, 16, 1, 0]
         let text = try mouse.probe(productID: 0xC08B).joined(separator: "\n")
-        for part in ["USB c08b", "0x2201", "0x8060", "0x8110", "profile format 5", "buttons 8", "sector size 256"] {
+        for part in ["product ID c08b", "0x2201", "0x8060", "0x8110", "profile format 5", "buttons 8", "sector size 256"] {
             #expect(text.contains(part))
         }
     }

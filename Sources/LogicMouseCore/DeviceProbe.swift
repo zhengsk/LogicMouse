@@ -11,6 +11,7 @@ public struct DeviceProbe {
         case nameLength, name(offset: UInt8)
         case dpiSensorCount, dpiList
         case reportRates
+        case controlCount, controlInfo(UInt8)
         case onboardDescription, onboardMode
         case readFactory(profile: UInt8, offset: UInt16)
 
@@ -22,14 +23,15 @@ public struct DeviceProbe {
             case .nameLength, .name: 0x0005
             case .dpiSensorCount, .dpiList: 0x2201
             case .reportRates: 0x8060
+            case .controlCount, .controlInfo: 0x1B04
             case .onboardDescription, .onboardMode, .readFactory: 0x8100
             }
         }
 
         var function: UInt8 {
             switch self {
-            case .featureIndex, .featureCount, .nameLength, .dpiSensorCount, .reportRates, .onboardDescription: 0
-            case .ping, .featureID, .name, .dpiList: 1
+            case .featureIndex, .featureCount, .nameLength, .dpiSensorCount, .reportRates, .controlCount, .onboardDescription: 0
+            case .ping, .featureID, .name, .dpiList, .controlInfo: 1
             case .onboardMode: 2
             case .readFactory: 5
             }
@@ -39,7 +41,7 @@ public struct DeviceProbe {
             switch self {
             case .ping: [0, 0, 0x5A]
             case .featureIndex(let id): [UInt8(id >> 8), UInt8(id & 0xFF)]
-            case .featureID(let index): [index]
+            case .featureID(let index), .controlInfo(let index): [index]
             case .name(let offset): [offset]
             case .dpiList: [0]
             // 0x01xx 是只读区里的出厂配置。
@@ -108,6 +110,14 @@ public struct DeviceProbe {
         }
         if let rates = try ask(.reportRates) { lines.append("回报率 / Report rate 0x8060: \(Self.hex([rates[0]]))") }
 
+        if let count = try ask(.controlCount)?[0] {
+            lines.append("可接管的按键 / Controls 0x1B04 (\(count)): 编号 id, 默认动作 task, 标志 flags")
+            for index in 0..<count {
+                guard let r = try ask(.controlInfo(index)) else { continue }
+                lines.append("  id \(Self.hex([r[0], r[1]])) task \(Self.hex([r[2], r[3]])) flags \(Self.hex([r[8], r[4]]))")
+            }
+        }
+
         let onboard = try ask(.onboardDescription).map(OnboardDescription.init)
         if let onboard {
             lines.append("板载内存 / Onboard 0x8100: \(Self.hex(onboard.raw))")
@@ -167,7 +177,7 @@ public struct DeviceProbe {
     /// 与已支持的 G502 X 有哪些不同。
     static func differences(productID: Int, features: Set<UInt16>, onboard: OnboardDescription?) -> [String] {
         var result: [String] = []
-        if productID != MouseDevice.productID { result.append("USB \(hex(UInt16(productID))), 应为 / expected \(hex(UInt16(MouseDevice.productID)))") }
+        if productID != MouseDevice.productID { result.append("产品编号 / product ID \(hex(UInt16(productID))), 应为 / expected \(hex(UInt16(MouseDevice.productID)))") }
         for feature in MouseDevice.Feature.allCases where !features.contains(feature.rawValue) {
             result.append("缺少功能 / missing feature 0x\(hex(feature.rawValue))")
         }
@@ -192,6 +202,7 @@ public struct DeviceProbe {
 extension DeviceProbe {
     private struct Candidate {
         var name = ""
+        var transport = ""
         var hasHIDPP = false
     }
 
@@ -213,7 +224,9 @@ extension DeviceProbe {
         guard !found.isEmpty else { return Report(text: "没有找到罗技设备 / No Logitech device found", isUseful: false) }
         var isUseful = false
         let sections = found.map { productID, candidate in
-            let title = "USB 046d:\(hex(UInt16(productID)))  \(candidate.name)"
+            // 蓝牙名称可能被用户改过（例如带姓名），不写进报告。
+            let name = candidate.transport == "USB" ? "  \(candidate.name)" : ""
+            let title = "\(candidate.transport) 046d:\(hex(UInt16(productID)))\(name)"
             let (lines, answered) = detail(productID, candidate)
             if answered { isUseful = true }
             return ([title] + lines).joined(separator: "\n")
@@ -223,7 +236,7 @@ extension DeviceProbe {
 
     private static func detail(_ productID: Int, _ candidate: Candidate) -> (lines: [String], answered: Bool) {
         if candidate.name.localizedCaseInsensitiveContains("receiver") {
-            return (["无线接收器，请改用 USB 线连接鼠标 / Wireless receiver. Connect the mouse with a USB cable instead"], false)
+            return (["无线接收器，请改用 USB 线或蓝牙连接鼠标 / Wireless receiver. Connect the mouse with a USB cable or Bluetooth instead"], false)
         }
         guard candidate.hasHIDPP else { return (["没有 HID++ 接口 / No HID++ interface"], false) }
 
@@ -255,8 +268,11 @@ extension DeviceProbe {
             guard let id = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? Int else { continue }
             var candidate = result[id] ?? Candidate()
             if let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String { candidate.name = name }
+            candidate.transport = IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String ?? ""
             let usages = IOHIDDeviceGetProperty(device, kIOHIDDeviceUsagePairsKey as CFString) as? [[String: Int]] ?? []
-            if usages.contains(where: { $0[kIOHIDDeviceUsagePageKey] == HIDPPTransport.usagePage && $0[kIOHIDDeviceUsageKey] == HIDPPTransport.usage }) {
+            if HIDPPTransport.interfaces.contains(where: { interface in
+                usages.contains { $0[kIOHIDDeviceUsagePageKey] == interface.usagePage && $0[kIOHIDDeviceUsageKey] == interface.usage }
+            }) {
                 candidate.hasHIDPP = true
             }
             result[id] = candidate

@@ -13,7 +13,7 @@ A lightweight macOS configurator for the Logitech G502 X (wired) and MX Master 3
 
 I used to configure my G502 X with Logitech's own G HUB. It is far too big for the job, and on my Mac it was also unreliable: my custom buttons kept dropping out. All I wanted was to remap a few buttons, so I wrote LogicMouse.
 
-- **Small**: the download is under 3 MB, and the installed app is about 6 MB.
+- **Small**: the download is about 3 MB, and the installed app is about 8 MB.
 - **Settings live in the mouse**: on the G502 X, buttons, macros and DPI don't depend on a background process, so they still work after you quit the app.
 - **Made for the Mac**: a native macOS app, with everyday actions such as Copy, Mission Control and switching desktops ready to assign.
 - **No network access**: there is no account, and your data stays on your Mac.

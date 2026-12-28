@@ -31,7 +31,7 @@
 需要 macOS 15 或更高版本，以及带 Swift 6 的 Xcode。目前没有提供编译好的安装包，请自行构建：
 
 ```bash
-git clone https://github.com/OverlayTop/LogicMouse.git
+git clone https://github.com/zhengsk/LogicMouse.git
 cd LogicMouse
 scripts/build-app.sh
 cp -R build/LogicMouse.app /Applications/

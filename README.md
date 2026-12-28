@@ -28,19 +28,13 @@
 
 ## 安装
 
-需要 macOS 15 或更高版本，以及带 Swift 6 的 Xcode。目前没有提供编译好的安装包，请自行构建：
+需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。
 
-```bash
-git clone https://github.com/zhengsk/LogicMouse.git
-cd LogicMouse
-scripts/build-app.sh
-cp -R build/LogicMouse.app /Applications/
-open /Applications/LogicMouse.app
-```
+1. 从 [Releases](https://github.com/zhengsk/LogicMouse/releases/latest) 下载 `LogicMouse-<版本>.dmg`。
+2. 打开后，把 LogicMouse 拖到“应用程序”。
+3. 打开 LogicMouse，按提示在“系统设置 → 隐私与安全性 → 输入监控”中打开它。软件需要这个权限才能与鼠标通信。
 
-首次打开时，请在“系统设置 → 隐私与安全性 → 输入监控”中打开 LogicMouse，软件需要这个权限才能与鼠标通信。
-
-> 构建脚本会使用钥匙串里的开发者证书签名，也可以用 `SIGN_ID` 指定。没有证书时使用临时签名，这时每次重新构建后可能需要重新授权“输入监控”。
+安装包已通过苹果公证。
 
 使用前请先退出 G HUB，避免两个软件同时改写鼠标。
 
@@ -101,7 +95,7 @@ LogicMouse 常驻菜单栏。点菜单栏的鼠标图标，选择“打开配置
 
 ## 已知问题
 
-- 目前只在 macOS 26 和两只有线版 G502 X 上测试过。
+- 目前只在 Apple 芯片的 Mac、macOS 26 和两只有线版 G502 X 上测试过，Intel 版本未经实机测试。
 - 宏写入后会回读核对，但按下实体按键执行的效果还缺少充分测试。
 - 编辑宏时出现过一次闪退，尚未找到原因。如果遇到，欢迎提交 issue 并附上崩溃报告（位于 `~/Library/Logs/DiagnosticReports/`）。
 - 锁屏或输入密码时，macOS 不允许程序访问鼠标，改动会等系统放行后自动写入。
@@ -114,7 +108,7 @@ LogicMouse 常驻菜单栏。点菜单栏的鼠标图标，选择“打开配置
 
 ## 命令行工具
 
-构建后得到 `build/lmctl`。它和 LogicMouse 不能同时与鼠标通信，运行前请先退出 LogicMouse。
+安装包不含命令行工具，需要自行构建，产物是 `build/lmctl`。它和 LogicMouse 不能同时与鼠标通信，运行前请先退出 LogicMouse。
 
 | 命令 | 作用 |
 | --- | --- |
@@ -131,9 +125,18 @@ LogicMouse 常驻菜单栏。点菜单栏的鼠标图标，选择“打开配置
 - `Sources/LogicMouse`：菜单栏程序与配置窗口（SwiftUI）
 - `Sources/lmctl`：命令行工具
 
+自行构建需要带 Swift 6 的 Xcode：
+
 ```bash
+git clone https://github.com/zhengsk/LogicMouse.git
+cd LogicMouse
+scripts/build-app.sh   # 生成 build/LogicMouse.app 和 build/lmctl
 swift test
 ```
+
+构建脚本会使用钥匙串里的开发者证书签名，也可以用 `SIGN_ID` 指定。没有证书时使用临时签名，这时每次重新构建后可能需要重新授权“输入监控”。
+
+`scripts/make-dmg.sh` 用来制作签名并公证的安装包，需要 Developer ID 证书和公证凭据，用法见脚本开头。
 
 没有鼠标也可以查看界面，下面的命令会用示例数据打开窗口（仅调试版）：
 

@@ -5,10 +5,12 @@ set -euo pipefail
 cd "${0:A:h}/.."
 APP=build/LogicMouse.app
 CONFIG=${CONFIG:-release}   # 调试时用 CONFIG=debug，增量构建更快
+FLAGS=(-c "$CONFIG")
+if [[ -n ${UNIVERSAL:-} ]]; then FLAGS+=(--arch arm64 --arch x86_64); fi   # 同时支持 Apple 芯片和 Intel
 
-swift build -c "$CONFIG" --product LogicMouse
-swift build -c "$CONFIG" --product lmctl
-BIN=$(swift build -c "$CONFIG" --show-bin-path)
+swift build "${FLAGS[@]}" --product LogicMouse
+swift build "${FLAGS[@]}" --product lmctl
+BIN=$(swift build "${FLAGS[@]}" --show-bin-path)
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

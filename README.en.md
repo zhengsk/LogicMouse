@@ -32,6 +32,22 @@ It supports a single mouse, and it has no equivalent of G HUB's cloud profiles o
 
 The app only looks for that one USB ID. After connecting, it also checks the format of the onboard memory and refuses to write if it doesn't match.
 
+### Want your mouse supported?
+
+If you have another Logitech G mouse, run the probe command and post the result in an [issue](https://github.com/zhengsk/LogicMouse/issues/new), along with the model name. Whether it can be supported depends on the result, and someone with the actual mouse will need to help test it.
+
+1. Connect the mouse with a USB cable, not a wireless receiver. Quit LogicMouse and G HUB.
+2. Turn on Terminal in System Settings → Privacy & Security → Input Monitoring.
+3. Run this in Terminal (requires Xcode with Swift 6):
+
+```bash
+git clone https://github.com/zhengsk/LogicMouse.git
+cd LogicMouse
+swift run lmctl probe
+```
+
+The probe only reads the model, feature list, memory format and factory profiles. It never writes to the mouse. The result doesn't include the serial number or any buttons and macros you have set, so it is safe to post publicly. You can turn off Input Monitoring for Terminal afterwards.
+
 ## Features
 
 - **Buttons**: configure both the normal and G-Shift layers. Search for an action, drag one onto the picture of the mouse, or record a shortcut.
@@ -123,11 +139,12 @@ If you see “鼠标里的设置和这台 Mac 上保存的不一样” (The sett
 
 ## Command-line tool
 
-The installer doesn't include the command-line tool. Build it yourself, and you'll find it at `build/lmctl`. It can't talk to the mouse at the same time as LogicMouse, so quit the app first. Its output is in Chinese.
+The installer doesn't include the command-line tool. Build it yourself, and you'll find it at `build/lmctl`. It can't talk to the mouse at the same time as LogicMouse, so quit the app first. Its output is in Chinese, except for `probe`, which is bilingual.
 
 | Command | Purpose |
 | --- | --- |
 | `lmctl info` | Show all onboard profiles |
+| `lmctl probe` | Read-only check of connected Logitech devices, to see whether they can be supported |
 | `lmctl sectors` | List the state of each sector |
 | `lmctl dump <sector>` | Show a sector in hexadecimal |
 | `lmctl backup <file>` | Back up |

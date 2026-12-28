@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import LogicMouseCore
 
@@ -49,6 +50,18 @@ func selfTest(_ mouse: MouseDevice) async throws {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+
+if arguments.first == "probe" {
+    guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.chengguan.LogicMouse").isEmpty else {
+        FileHandle.standardError.write(Data("请先退出 LogicMouse，再运行检测。/ Quit LogicMouse first.\n".utf8))
+        exit(1)
+    }
+    print(await withCheckedContinuation { done in
+        DispatchQueue.global().async { done.resume(returning: DeviceProbe.report()) }
+    })
+    exit(0)
+}
+
 let mouse = MouseDevice()
 do {
     let events = try await mouse.start()
@@ -93,7 +106,7 @@ do {
         try await selfTest(mouse)
         print("自检通过")
     default:
-        print("用法：lmctl [info | sectors | dump <扇区> | backup <文件> | restore <文件> | selftest]")
+        print("用法：lmctl [info | probe | sectors | dump <扇区> | backup <文件> | restore <文件> | selftest]")
         exit(64)
     }
 } catch {

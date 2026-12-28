@@ -41,16 +41,37 @@ public enum MouseEvent: Sendable {
     case buttons(UInt16)
 }
 
+/// 鼠标对自身板载内存的描述（0x8100 功能 0 的回复）。
+struct OnboardDescription {
+    let raw: [UInt8]
+    init(_ reply: [UInt8]) { raw = reply }
+
+    var profileFormat: Int { Int(raw[1]) }
+    var macroFormat: Int { Int(raw[2]) }
+    var profileCount: Int { Int(raw[3]) }
+    var factoryProfileCount: Int { Int(raw[4]) }
+    var buttonCount: Int { Int(raw[5]) }
+    var sectorCount: Int { Int(raw[6]) }
+    var sectorSize: Int { Int(raw[7]) << 8 | Int(raw[8]) }
+
+    /// 本软件能读写的格式。
+    static let supported = (profileFormat: 4, buttonCount: 11, sectorSize: OnboardProfile.sectorSize)
+
+    var isCompatible: Bool { (profileFormat, buttonCount, sectorSize) == Self.supported }
+}
+
 /// 有线版 G502 X。所有操作在专用串行队列上执行，不占用 Swift 并发线程池。
 public actor MouseDevice {
-    private enum Feature: UInt16, CaseIterable {
+    static let vendorID = 0x046D, productID = 0xC099
+
+    enum Feature: UInt16, CaseIterable {
         case name = 0x0005, dpi = 0x2201, reportRate = 0x8060, onboard = 0x8100, spy = 0x8110
     }
 
     private nonisolated let queue = DispatchSerialQueue(label: "LogicMouse.device")
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    private let transport = HIDPPTransport(vendorID: 0x046D, productID: 0xC099)
+    private let transport = HIDPPTransport(vendorID: MouseDevice.vendorID, productID: MouseDevice.productID)
     private var features: [Feature: UInt8] = [:]
     private var info: MouseInfo?
 
@@ -120,10 +141,9 @@ public actor MouseDevice {
             features[feature] = index
         }
 
-        let d = try call(.onboard, 0)
-        let sectorSize = Int(d[7]) << 8 | Int(d[8])
-        guard d[1] == 4, d[5] == 11, sectorSize == OnboardProfile.sectorSize else {
-            throw MouseError.unsupported("板载内存格式不符（格式 \(d[1])，\(d[5]) 键，扇区 \(sectorSize) 字节）")
+        let onboard = OnboardDescription(try call(.onboard, 0))
+        guard onboard.isCompatible else {
+            throw MouseError.unsupported("板载内存格式不符（格式 \(onboard.profileFormat)，\(onboard.buttonCount) 键，扇区 \(onboard.sectorSize) 字节）")
         }
 
         let length = Int(try call(.name, 0)[0])
@@ -137,7 +157,7 @@ public actor MouseDevice {
             serial: transport.serialNumber ?? "",
             dpiRange: range, dpiStep: step,
             reportIntervals: (0..<8).filter { rates & (1 << $0) != 0 }.map { $0 + 1 },
-            sectorCount: Int(d[6]), profileLimit: Int(d[3]))
+            sectorCount: onboard.sectorCount, profileLimit: onboard.profileCount)
         self.info = info
         return info
     }

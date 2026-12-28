@@ -34,6 +34,8 @@ public enum TransportEvent: Sendable {
 /// 与鼠标收发 HID++ 2.0 长报文（20 字节）。
 /// HID 回调在 `hidQueue` 上执行；`request` 会阻塞调用线程，不能在 `hidQueue` 或主线程上调用。
 final class HIDPPTransport: @unchecked Sendable {
+    /// HID++ 长报文所在的接口。
+    static let usagePage = 0xFF00, usage = 0x0002
     private static let reportID: UInt8 = 0x11
     private static let wiredIndex: UInt8 = 0xFF
 
@@ -48,6 +50,7 @@ final class HIDPPTransport: @unchecked Sendable {
     private let sendQueue = DispatchQueue(label: "LogicMouse.send", attributes: .concurrent)
     private let manager: IOHIDManager
     private let reply = DispatchSemaphore(value: 0)
+    private let stopped = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private let continuation: AsyncStream<TransportEvent>.Continuation
     let events: AsyncStream<TransportEvent>
@@ -65,12 +68,12 @@ final class HIDPPTransport: @unchecked Sendable {
         IOHIDManagerSetDeviceMatching(manager, [
             kIOHIDVendorIDKey: vendorID,
             kIOHIDProductIDKey: productID,
-            kIOHIDDeviceUsagePageKey: 0xFF00,
-            kIOHIDDeviceUsageKey: 0x0002,
+            kIOHIDDeviceUsagePageKey: Self.usagePage,
+            kIOHIDDeviceUsageKey: Self.usage,
         ] as CFDictionary)
     }
 
-    /// 只能调用一次。实例在进程生命周期内一直存在。
+    /// 只能调用一次。释放实例前必须先调用 `stop`，否则系统会中止程序。
     func start() throws(MouseError) {
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDManagerRegisterDeviceMatchingCallback(manager, { context, _, _, device in
@@ -85,10 +88,17 @@ final class HIDPPTransport: @unchecked Sendable {
             Unmanaged<HIDPPTransport>.fromOpaque(context!).takeUnretainedValue().received(report)
         }, context)
         IOHIDManagerSetDispatchQueue(manager, hidQueue)
+        IOHIDManagerSetCancelHandler(manager) { [stopped] in stopped.signal() }
         let status = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerActivate(manager)
         if status == kIOReturnNotPermitted { throw .notPermitted }
         if status != kIOReturnSuccess { throw .ioFailure(status) }
+    }
+
+    /// 停止监听并等待回调全部结束。`start` 之后调用，即使它抛出了错误。
+    func stop() {
+        IOHIDManagerCancel(manager)
+        stopped.wait()
     }
 
     private func attached(_ newDevice: IOHIDDevice) {
@@ -126,12 +136,14 @@ final class HIDPPTransport: @unchecked Sendable {
         if matched { reply.signal() }
     }
 
-    /// 调用方必须串行调用。
+    var isConnected: Bool { lock.withLock { device != nil } }
+
     /// USB 序列号，用来区分同型号的不同鼠标。
     var serialNumber: String? {
         lock.withLock { device.flatMap { IOHIDDeviceGetProperty($0, kIOHIDSerialNumberKey as CFString) as? String } }
     }
 
+    /// 调用方必须串行调用。
     func request(feature: UInt8, function: UInt8, _ parameters: [UInt8] = []) throws(MouseError) -> [UInt8] {
         precondition(parameters.count <= 16)
         // 清掉上一次超时后迟到的信号。

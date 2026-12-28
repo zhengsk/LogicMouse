@@ -30,6 +30,22 @@
 
 软件只识别上面这一个 USB 编号。连接后还会核对板载内存格式，不符就拒绝写入。
 
+### 希望支持你的鼠标？
+
+如果你用的是其他罗技 G 系列鼠标，可以运行检测命令，把结果贴到 [issue](https://github.com/zhengsk/LogicMouse/issues/new) 里，并写上型号。能否支持要看检测结果，还需要有人用实物帮忙测试。
+
+1. 用 USB 线连接鼠标（不要用无线接收器），退出 LogicMouse 和 G HUB。
+2. 在“系统设置 → 隐私与安全性 → 输入监控”中打开“终端”。
+3. 在终端运行（需要带 Swift 6 的 Xcode）：
+
+```bash
+git clone https://github.com/zhengsk/LogicMouse.git
+cd LogicMouse
+swift run lmctl probe
+```
+
+检测只读取型号、功能列表、内存格式和出厂配置，不会写入鼠标。结果不包含序列号，也不包含你设置的按键和宏，可以放心公开。用完后可以关掉终端的“输入监控”权限。
+
 ## 功能
 
 - **按键**：普通层和 G-Shift 层都能设置。可以搜索动作、把动作拖到鼠标图上，或直接录制快捷键。
@@ -126,6 +142,7 @@ LogicMouse 常驻菜单栏。点菜单栏的鼠标图标，选择“打开配置
 | 命令 | 作用 |
 | --- | --- |
 | `lmctl info` | 显示全部板载配置 |
+| `lmctl probe` | 只读检测已连接的罗技设备，用来判断能否支持 |
 | `lmctl sectors` | 列出各扇区状态 |
 | `lmctl dump <扇区>` | 以十六进制显示一个扇区 |
 | `lmctl backup <文件>` | 备份 |

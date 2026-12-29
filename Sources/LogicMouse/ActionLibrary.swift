@@ -33,7 +33,7 @@ struct ActionLibrary: View {
             case .actions: ActionList(selected: binding) { model.bind($0) }
             case .macros:
                 MacroList(macros: model.macros.macros, selected: binding, choose: { model.bind($0.binding) }, edit: edit, create: create)
-            case .custom: CustomActions(bind: { model.bind($0) }, bindAction: { model.bind($0) })
+            case .custom: CustomActions(bind: { model.bind($0) }, bindDoubleTap: { model.bindDoubleTap($0) }, bindAction: { model.bind($0) })
             }
         }
         .sheet(item: $editing) { draft in
@@ -258,6 +258,7 @@ struct CustomActions: View {
     /// 快捷键下方的说明。
     var shortcutNote: LocalizedStringKey = "保存在鼠标里，退出本软件也能用。"
     let bind: (ButtonBinding) -> Void
+    let bindDoubleTap: (KeyModifiers) -> Void
     let bindAction: (SoftwareAction) -> Void
     @State private var prompt: Prompt?
 
@@ -265,7 +266,7 @@ struct CustomActions: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text("快捷键").font(.caption.bold()).foregroundStyle(.secondary)
-                ShortcutRecorder(onRecord: bind)
+                ShortcutRecorder(onRecord: bind, onDoubleTap: bindDoubleTap)
                 Text(shortcutNote)
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -22,19 +22,37 @@ final class MXModel {
     @ObservationIgnored private let mouse = MXMouse()
     @ObservationIgnored private var files = AppFiles()
     @ObservationIgnored private var frontApp: String?
-    /// 鼠标里处于接管状态的按键。
-    @ObservationIgnored private var diverted: Set<MXButton> = []
+    /// 鼠标里各操作当前由谁处理。
+    @ObservationIgnored private var reporting = Reporting()
     /// 刚连上，还没有核对鼠标的实际状态。
     @ObservationIgnored private var needsSync = true
     /// 鼠标的出厂 DPI，没有设置 DPI 或退出时恢复成它。
     @ObservationIgnored private var factoryDPI: Int?
     /// 正按住的按键，以及松开时要执行的操作。
     @ObservationIgnored private var held: [MXButton: (@MainActor () -> Void)?] = [:]
+    /// 设置了手势时，从按下手势键到松开之间的移动。
+    @ObservationIgnored private var gesture: GestureTracker?
+    @ObservationIgnored private var wheel = WheelStepper()
     @ObservationIgnored private var applying: Task<Void, Never>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var askedForAccess = false
 
-    var needsShutDown: Bool { isConnected && (!diverted.isEmpty || dpi != factoryDPI) }
+    private struct Reporting: Equatable {
+        /// 没有列出的由鼠标自己处理。
+        var buttons: [MXButton: MXReporting] = [:]
+        var thumbWheel = false
+    }
+
+    /// 手势和拇指滚轮还没有在真鼠标上验证，正式版不显示设置入口。调试时用 `--gestures` 打开。
+    static let showsGestures: Bool = {
+        #if DEBUG
+        CommandLine.arguments.contains("--gestures")
+        #else
+        false
+        #endif
+    }()
+
+    var needsShutDown: Bool { isConnected && (reporting != Reporting() || dpi != factoryDPI) }
     var profile: MXProfile { settings[app: selectedApp] }
 
     // MARK: 连接
@@ -53,6 +71,13 @@ final class MXModel {
     }
 
     private func handle(_ event: MXEvent) {
+        #if DEBUG
+        // `--trace`：输出鼠标发来的事件，用于调整手势和滚轮的灵敏度。
+        if CommandLine.arguments.contains("--trace") {
+            print(String(format: "%.3f", Date.now.timeIntervalSince1970), event)
+            fflush(stdout)
+        }
+        #endif
         switch event {
         case .ready:
             // 接管状态可能已丢失，重新核对。
@@ -63,43 +88,85 @@ final class MXModel {
         case .disconnected:
             applying?.cancel()
             releaseAll()
-            diverted = []
+            reporting = Reporting()
             isConnected = false
             dpi = nil
         case .pressed(let buttons):
             for button in held.keys where !buttons.contains(button) { release(button) }
             for button in buttons where held[button] == nil { press(button) }
+        case .moved(let dx, let dy):
+            // 大约移动 3 毫米算一个手势，与 DPI 无关。
+            if let direction = gesture?.move(dx: dx, dy: dy, distance: (dpi ?? 1000) / 8) { perform(direction) }
+        case .thumbWheel(let delta):
+            let steps = wheel.turn(delta)
+            for _ in 0..<abs(steps) { perform(steps > 0 ? .thumbForward : .thumbBackward) }
         }
     }
 
     // MARK: 执行动作
 
-    private func press(_ button: MXButton) {
+    /// 按下并立即松开，用于手势和滚轮。
+    private func perform(_ button: MXButton) {
         switch settings[app: frontApp][button] {
+        case .binding(let binding): EventPoster.press(binding)?()
+        case .software(let action): ActionRunner.run(action) { [weak self] in self?.problem = $0 }
+        case .doubleTap(let modifiers): EventPoster.doubleTap(modifiers)
+        case nil:
+            // 滚轮只能整个接管，没有设置的方向照常左右滚动。
+            if button == .thumbForward { EventPoster.press(.function(.tiltLeft))?() }
+            if button == .thumbBackward { EventPoster.press(.function(.tiltRight))?() }
+        }
+    }
+
+    private func press(_ button: MXButton) {
+        let profile = settings[app: frontApp]
+        if button == .gesture, profile.usesGestures {
+            // 要等松开时才知道是点按还是手势。
+            gesture = GestureTracker()
+            held[button] = .some(nil)
+            return
+        }
+        switch profile[button] {
         case .binding(let binding): held[button] = .some(EventPoster.press(binding))
         case .software(let action):
             held[button] = .some(nil)
             ActionRunner.run(action) { [weak self] in self?.problem = $0 }
+        case .doubleTap(let modifiers):
+            held[button] = .some(nil)
+            EventPoster.doubleTap(modifiers)
         case nil: held[button] = .some(nil)
         }
     }
 
     private func release(_ button: MXButton) {
+        if button == .gesture, let finished = gesture {
+            gesture = nil
+            if !finished.isFinished { perform(.gesture) }
+        }
         if let action = held.removeValue(forKey: button) { action?() }
     }
 
     /// 断开或退出时必须松开，否则系统会以为按键一直按着。
-    private func releaseAll() { held.keys.forEach(release) }
+    private func releaseAll() {
+        gesture = nil
+        held.keys.forEach(release)
+    }
 
     // MARK: 把设置应用到鼠标
 
-    /// 需要接管的按键。没有权限时不接管要发送按键的，保留鼠标原来的功能。
-    private var wanted: Set<MXButton> {
+    /// 需要接管的操作。没有权限时不接管要发送按键的，保留鼠标原来的功能。
+    private var wanted: Reporting {
         let profile = settings[app: frontApp]
-        return Set(MXButton.allCases.filter { button in
+        func isUsable(_ button: MXButton) -> Bool {
             guard let action = profile[button] else { return false }
             return canPostEvents || !action.needsAccessibility
-        })
+        }
+        var result = Reporting()
+        for button in MXButton.physical where isUsable(button) { result.buttons[button] = .diverted }
+        if MXButton.gestures.contains(where: isUsable) { result.buttons[.gesture] = .divertedWithMovement }
+        // 代替没有设置的方向滚动也需要权限。
+        result.thumbWheel = canPostEvents && profile.usesThumbWheel
+        return result
     }
 
     private func apply(after delay: Duration) {
@@ -132,18 +199,30 @@ final class MXModel {
             dpi = reading.current
             factoryDPI = reading.factory
             // 上次异常退出时，鼠标可能还处于接管状态。
-            var actual: Set<MXButton> = []
-            for button in MXButton.allCases where try await mouse.isDiverted(button) { actual.insert(button) }
+            var actual = Reporting()
+            for button in MXButton.physical {
+                let state = try await mouse.reporting(button)
+                if state != .native { actual.buttons[button] = state }
+            }
+            actual.thumbWheel = try await mouse.isThumbWheelDiverted()
             guard !Task.isCancelled else { return }
-            diverted = actual
+            reporting = actual
             needsSync = false
         }
-        for button in MXButton.allCases where !Task.isCancelled {
-            let isWanted = wanted.contains(button)
-            guard isWanted != diverted.contains(button) else { continue }
-            if !isWanted { release(button) }
-            try await mouse.setDiverted(button, isWanted)
-            if isWanted { diverted.insert(button) } else { diverted.remove(button) }
+        for button in MXButton.physical where !Task.isCancelled {
+            let target = wanted.buttons[button]
+            guard target != reporting.buttons[button] else { continue }
+            if target == nil {
+                if button == .gesture { gesture = nil }
+                release(button)
+            }
+            try await mouse.setReporting(button, target ?? .native)
+            reporting.buttons[button] = target
+        }
+        if !Task.isCancelled, wanted.thumbWheel != reporting.thumbWheel {
+            let target = wanted.thumbWheel
+            try await mouse.setThumbWheelDiverted(target)
+            reporting.thumbWheel = target
         }
         if let target = settings.dpi(for: frontApp) ?? factoryDPI, target != dpi, !Task.isCancelled {
             try await mouse.setDPI(target)
@@ -158,7 +237,8 @@ final class MXModel {
         applying?.cancel()
         var isDone = false
         Task {
-            for button in diverted { try? await mouse.setDiverted(button, false) }
+            for button in reporting.buttons.keys { try? await mouse.setReporting(button, .native) }
+            if reporting.thumbWheel { try? await mouse.setThumbWheelDiverted(false) }
             if let factoryDPI, dpi != factoryDPI { try? await mouse.setDPI(factoryDPI) }
             isDone = true
         }
@@ -171,10 +251,24 @@ final class MXModel {
     func set(_ action: MXAction?, for button: MXButton) {
         selectedButton = button
         update { $0[app: selectedApp][button] = action }
-        if action?.needsAccessibility == true, !canPostEvents, !askedForAccess {
-            askedForAccess = true
-            EventPoster.requestAccess()
+        if action?.needsAccessibility == true { askForAccess() }
+    }
+
+    /// 四个方向对应系统里最常用的窗口操作。
+    func useSuggestedGestures() {
+        update {
+            $0[app: selectedApp][.gestureUp] = .binding(.keyboard(.control, 0x52))
+            $0[app: selectedApp][.gestureDown] = .binding(.keyboard(.control, 0x51))
+            $0[app: selectedApp][.gestureLeft] = .binding(.keyboard(.control, 0x50))
+            $0[app: selectedApp][.gestureRight] = .binding(.keyboard(.control, 0x4F))
         }
+        askForAccess()
+    }
+
+    private func askForAccess() {
+        guard !canPostEvents, !askedForAccess else { return }
+        askedForAccess = true
+        EventPoster.requestAccess()
     }
 
     func setDPI(_ value: Int?) { update { $0[app: selectedApp].dpi = value } }
@@ -241,6 +335,12 @@ extension MXModel {
         model.dpi = 1000
         model.settings[app: nil][.gesture] = .binding(.keyboard(.control, 0x52))
         model.settings[app: nil][.wheelMode] = .binding(.consumer(0xCD))
+        if showsGestures {
+            model.settings[app: nil][.gestureLeft] = .binding(.keyboard(.control, 0x50))
+            model.settings[app: nil][.gestureRight] = .binding(.keyboard(.control, 0x4F))
+            model.settings[app: nil][.thumbForward] = .binding(.consumer(0xE9))
+            model.settings[app: nil][.thumbBackward] = .binding(.consumer(0xEA))
+        }
         model.settings.addApp(bundleID: "com.apple.Safari", name: "Safari", path: "/Applications/Safari.app")
         return model
     }

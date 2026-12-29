@@ -357,6 +357,13 @@ final class AppModel {
         scheduleAutosave()
     }
 
+    /// 鼠标的快捷键只能按一下，双击要用宏来实现。已有相同的宏时直接使用。
+    func bindDoubleTap(_ modifiers: KeyModifiers) {
+        if let existing = macros.macros.first(where: { $0.isEquivalent(to: .doubleTap(modifiers, page: $0.page)) }) { return bind(existing.binding) }
+        guard let page = newMacro(nil)?.page else { return }
+        save(.doubleTap(modifiers, page: page), bind: true)
+    }
+
     /// 使用这个宏的按键数量，包括所有配置和 G-Shift 层。
     func useCount(of macro: Macro) -> Int {
         profiles.reduce(0) { $0 + $1.draft.allBindings.count { $0 == macro.binding } }

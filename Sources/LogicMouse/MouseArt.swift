@@ -25,10 +25,12 @@ extension MouseArt {
             Int(MXButton.wheelMode.rawValue): CGRect(x: 53, y: 49, width: 8, height: 11),
             Int(MXButton.forward.rawValue): CGRect(x: 21, y: 66, width: 6, height: 15),
             Int(MXButton.back.rawValue): CGRect(x: 21, y: 83, width: 6, height: 15),
-            Int(MXButton.gesture.rawValue): CGRect(x: 6, y: 93, width: 10, height: 17),
+            Int(MXButton.gesture.rawValue): CGRect(x: 7, y: 100, width: 10, height: 15),
+            Int(MXButton.thumbForward.rawValue): CGRect(x: 20, y: 47, width: 6, height: 7.5),
+            Int(MXButton.thumbBackward.rawValue): CGRect(x: 20, y: 55.5, width: 6, height: 7.5),
         ],
         anchors: [Int(MXButton.back.rawValue): CGPoint(x: 24, y: 87)],
-        leftOrder: [.forward, .back, .gesture].map { (button: MXButton) in Int(button.rawValue) },
+        leftOrder: [.thumbForward, .thumbBackward, .forward, .back, .gesture].map { (button: MXButton) in Int(button.rawValue) },
         rightOrder: [.middle, .wheelMode].map { (button: MXButton) in Int(button.rawValue) },
         shell: Path { p in
             // 左侧向外伸出的是拇指托。
@@ -42,14 +44,13 @@ extension MouseArt {
             p.closeSubpath()
         },
         seams: Path { p in
-            // 左右键之间和后沿、拇指托边线、拇指滚轮。
+            // 左右键之间和后沿、拇指托边线。
             p.move(to: CGPoint(x: 57, y: 2))
             p.addLine(to: CGPoint(x: 57, y: 12))
             p.move(to: CGPoint(x: 28, y: 58))
             p.addQuadCurve(to: CGPoint(x: 93, y: 58), control: CGPoint(x: 60, y: 74))
             p.move(to: CGPoint(x: 28, y: 44))
             p.addCurve(to: CGPoint(x: 36, y: 136), control1: CGPoint(x: 32, y: 78), control2: CGPoint(x: 26, y: 112))
-            p.addRoundedRect(in: CGRect(x: 20, y: 48, width: 6, height: 14), cornerSize: CGSize(width: 2, height: 2))
         })
 
     static let g502X = MouseArt(

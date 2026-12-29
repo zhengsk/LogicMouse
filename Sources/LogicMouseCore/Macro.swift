@@ -22,7 +22,8 @@ public struct MacroStep: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// 把动作库里的动作变成一步；鼠标自己的功能（换 DPI 等）不能放进宏。
-    public init?(_ binding: ButtonBinding) {
+    /// 标签不能省略：`.consumer` 在 `Kind` 里也有，省略后下面会调用自己，无限递归。
+    public init?(binding: ButtonBinding) {
         switch binding {
         case .keyboard(let mods, let key): self.init(.key(mods, key))
         case .mouse(let mask): self.init(.click([], mask))
@@ -196,6 +197,18 @@ public struct MacroTemplate: Identifiable, Sendable {
         .init(name: String(localized: "粘贴并回车"), symbol: "return", mode: .once, gap: 80, kinds: [.key(.command, 0x19), .key([], 0x28)]),
         .init(name: String(localized: "按住连点左键"), symbol: "cursorarrow.click.2", mode: .whileHeld, gap: 60, kinds: [.click([], 1)]),
     ]
+}
+
+extension Macro {
+    /// 连按两下修饰键。
+    public static func doubleTap(_ modifiers: KeyModifiers, page: UInt8) -> Macro {
+        // 间隔太短时，有的软件识别不出是两下。
+        Macro(name: ActionCatalog.doubleTapTitle(modifiers), page: page, gap: 80,
+              steps: [MacroStep(.key(modifiers, 0)), MacroStep(.key(modifiers, 0))])
+    }
+
+    /// 执行的内容是否相同，不比较名称和存放位置。
+    public func isEquivalent(to other: Macro) -> Bool { program == other.program }
 }
 
 public enum MacroText {

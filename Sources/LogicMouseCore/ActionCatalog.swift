@@ -135,6 +135,8 @@ public enum ActionCatalog {
         }
     }
 
+    public static func doubleTapTitle(_ modifiers: KeyModifiers) -> String { String(localized: "双击 \(modifiers.symbols)") }
+
     public static func symbol(for binding: ButtonBinding) -> String {
         if let action = lookup[binding] { return action.symbol }
         return switch binding {

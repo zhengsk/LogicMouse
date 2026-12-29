@@ -23,7 +23,24 @@ enum EventPoster {
         }
     }
 
+    /// 打开系统设置里的授权页面。
+    static func openAccessSettings() {
+        requestAccess()
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
     // MARK: 键盘
+
+    static func doubleTap(_ modifiers: KeyModifiers) {
+        Task {
+            for _ in 0..<2 {
+                let release = pressKey(modifiers, 0)
+                try? await Task.sleep(for: .milliseconds(30))
+                release?()
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+    }
 
     private static let modifierKeys: [(modifier: KeyModifiers, virtualKey: CGKeyCode, flag: CGEventFlags)] = [
         (.control, 59, .maskControl), (.option, 58, .maskAlternate), (.shift, 56, .maskShift), (.command, 55, .maskCommand),

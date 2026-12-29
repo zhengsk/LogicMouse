@@ -54,3 +54,45 @@ import Testing
         #expect(bindings.contains(.function(.scrollUp)) && bindings.contains(.consumer(0xCD)) && bindings.contains(.mouse(1)))
     }
 }
+
+@Suite struct MXGestureTests {
+    @Test func recognizesEachDirectionOnce() {
+        for (dx, dy, expected) in [(20, 3, MXButton.gestureRight), (-20, 3, .gestureLeft), (2, 20, .gestureDown), (2, -20, .gestureUp)] {
+            var tracker = GestureTracker()
+            let hits = (0..<20).compactMap { _ in tracker.move(dx: dx, dy: dy, distance: 100) }
+            #expect(hits == [expected])
+            #expect(tracker.isFinished)
+        }
+    }
+
+    @Test func ignoresSmallMovementAndWaitsWhenDiagonal() {
+        var tracker = GestureTracker()
+        #expect(tracker.move(dx: 30, dy: -20, distance: 100) == nil)
+        #expect(!tracker.isFinished, "手抖不应算手势，松开时仍按点按处理")
+        var diagonal = GestureTracker()
+        #expect(diagonal.move(dx: 100, dy: 95, distance: 100) == nil)
+        #expect(diagonal.move(dx: 100, dy: 0, distance: 100) == .gestureRight)
+    }
+
+    @Test func splitsWheelTurnsIntoSteps() {
+        var wheel = WheelStepper()
+        #expect([4, 4, 4].map { wheel.turn($0) } == [0, 0, 1])
+        #expect(wheel.turn(28) == 3)
+        #expect(wheel.turn(-9) == 0, "换方向时重新累计")
+        #expect(wheel.turn(-1) == -1)
+    }
+
+    /// 1.2 保存的文件仍能读取。
+    @Test func readsSettingsFromVersion12() throws {
+        let json = #"{"apps":[],"base":{"actions":[195,{"binding":{"_0":[128,2,1,82]}},83,{"binding":{"_0":[128,2,1,79]}}]}}"#
+        let settings = try JSONDecoder().decode(MXSettings.self, from: Data(json.utf8))
+        #expect(settings[app: nil][.gesture] == .binding(.keyboard(.control, 0x52)))
+        #expect(settings[app: nil][.back] == .binding(.keyboard(.control, 0x4F)))
+        #expect(!settings[app: nil].usesGestures && !settings[app: nil].usesThumbWheel)
+    }
+
+    @Test func reportsMovementAndWheelAsSigned() {
+        #expect(MXMouse.signed([0xFF, 0xFE, 0, 5], 0) == -2)
+        #expect(MXMouse.signed([0xFF, 0xFE, 0, 5], 2) == 5)
+    }
+}

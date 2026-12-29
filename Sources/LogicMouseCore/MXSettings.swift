@@ -2,15 +2,20 @@
 public enum MXAction: Hashable, Sendable, Codable {
     case binding(ButtonBinding)
     case software(SoftwareAction)
+    /// 连按两下修饰键。
+    case doubleTap(KeyModifiers)
 
     /// 需要“辅助功能”权限：要向系统发送按键或点击。
     public var needsAccessibility: Bool {
-        if case .binding(let binding) = self { return binding != .unset }
-        return false
+        switch self {
+        case .binding(let binding): binding != .unset
+        case .doubleTap: true
+        case .software: false
+        }
     }
 }
 
-/// 一套 MX 设置。没有列出的按键保持鼠标原来的功能。
+/// 一套 MX 设置。没有列出的操作保持鼠标原来的功能。
 public struct MXProfile: Hashable, Sendable, Codable {
     public private(set) var actions: [MXButton: MXAction] = [:]
     /// nil 表示不改：应用配置沿用默认配置，默认配置沿用鼠标原来的值。
@@ -22,6 +27,9 @@ public struct MXProfile: Hashable, Sendable, Codable {
         get { actions[button] }
         set { actions[button] = newValue }
     }
+
+    public var usesGestures: Bool { MXButton.gestures.contains { actions[$0] != nil } }
+    public var usesThumbWheel: Bool { MXButton.thumbWheel.contains { actions[$0] != nil } }
 }
 
 public struct MXAppProfile: Hashable, Sendable, Codable, Identifiable {

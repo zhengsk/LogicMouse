@@ -1,9 +1,29 @@
 import Foundation
 
-/// MX Master 3 上可以由软件接管的按键。左右键不能接管。
+/// MX Master 3 上可以设置动作的操作。数值会写进设置文件，不能更改。
 public enum MXButton: UInt16, CaseIterable, Codable, Sendable, Identifiable {
+    /// 实体按键，数值是它在鼠标里的编号。左右键不能接管。
     case middle = 0x0052, back = 0x0053, forward = 0x0056, gesture = 0x00C3, wheelMode = 0x00C4
+    /// 按住手势键并向一个方向移动。
+    case gestureUp = 0x1001, gestureDown, gestureLeft, gestureRight
+    /// 转动拇指滚轮。
+    case thumbForward = 0x2001, thumbBackward
+
     public var id: UInt16 { rawValue }
+
+    public static let physical: [MXButton] = [.middle, .back, .forward, .gesture, .wheelMode]
+    public static let gestures: [MXButton] = [.gestureUp, .gestureDown, .gestureLeft, .gestureRight]
+    public static let thumbWheel: [MXButton] = [.thumbForward, .thumbBackward]
+}
+
+/// 一个实体按键由谁处理。
+public enum MXReporting: Sendable, Equatable {
+    /// 鼠标自己执行原来的功能。
+    case native
+    /// 只上报按下和松开。
+    case diverted
+    /// 按住期间的移动也改为上报，指针停在原处。
+    case divertedWithMovement
 }
 
 public enum MXEvent: Sendable, Equatable {
@@ -12,6 +32,10 @@ public enum MXEvent: Sendable, Equatable {
     case disconnected
     /// 当前按住的、已被接管的按键。
     case pressed(Set<MXButton>)
+    /// 按住手势键时鼠标的移动，向右、向下为正。
+    case moved(dx: Int, dy: Int)
+    /// 拇指滚轮被接管后的转动量，符号表示方向。
+    case thumbWheel(Int)
 }
 
 public struct MXInfo: Sendable, Equatable {
@@ -30,7 +54,7 @@ public struct MXInfo: Sendable, Equatable {
 /// 所有改动都是临时的，鼠标关机或断开后恢复原状。
 public actor MXMouse {
     private enum Feature: UInt16, CaseIterable {
-        case name = 0x0005, controls = 0x1B04, dpi = 0x2201, wireless = 0x1D4B
+        case name = 0x0005, controls = 0x1B04, dpi = 0x2201, wireless = 0x1D4B, thumbWheel = 0x2150
     }
 
     private nonisolated let queue = DispatchSerialQueue(label: "LogicMouse.mx")
@@ -62,7 +86,9 @@ public actor MXMouse {
     }
 
     private func translate(_ feature: UInt8, _ function: UInt8, _ p: [UInt8]) -> MXEvent? {
+        if feature == features[.controls], function == 1 { return .moved(dx: Self.signed(p, 0), dy: Self.signed(p, 2)) }
         guard function == 0 else { return nil }
+        if feature == features[.thumbWheel] { return .thumbWheel(Self.signed(p, 0)) }
         if feature == features[.controls] { return .pressed(Self.pressedButtons(p)) }
         // 第二个字节为 1 表示鼠标的设置已丢失，需要软件重新配置。
         if feature == features[.wireless], p[1] == 1 { return .ready }
@@ -71,8 +97,11 @@ public actor MXMouse {
 
     /// 最多同时上报 4 个按键，每个 2 字节，0 表示没有。
     static func pressedButtons(_ p: [UInt8]) -> Set<MXButton> {
-        Set(stride(from: 0, to: 8, by: 2).compactMap { MXButton(rawValue: UInt16(p[$0]) << 8 | UInt16(p[$0 + 1])) })
+        let ids = stride(from: 0, to: 8, by: 2).map { UInt16(p[$0]) << 8 | UInt16(p[$0 + 1]) }
+        return Set(MXButton.physical.filter { ids.contains($0.rawValue) })
     }
+
+    static func signed(_ p: [UInt8], _ i: Int) -> Int { Int(Int16(bitPattern: UInt16(p[i]) << 8 | UInt16(p[i + 1]))) }
 
     /// 全部请求都可以安全重发。
     private func request(_ index: UInt8, _ function: UInt8, _ p: [UInt8] = []) throws -> [UInt8] {
@@ -101,15 +130,26 @@ public actor MXMouse {
                       dpiRange: dpi.range, dpiStep: dpi.step)
     }
 
-    /// 接管或交还一个按键。接管后鼠标不再执行它原来的功能，只上报按下和松开。
-    public func setDiverted(_ button: MXButton, _ diverted: Bool) throws {
-        // 位 0 是目标状态，位 1 表示要改这一项；不设置“永久”位。
-        _ = try call(.controls, 3, [UInt8(button.rawValue >> 8), UInt8(button.rawValue & 0xFF), diverted ? 0b11 : 0b10])
+    /// 改变一个实体按键的处理方式。
+    public func setReporting(_ button: MXButton, _ reporting: MXReporting) throws {
+        // 位 0、4 是接管和上报移动的目标状态，位 1、5 表示要改这两项；不设置“永久”位。
+        let flags: UInt8 = switch reporting {
+        case .native: 0b10_0010
+        case .diverted: 0b10_0011
+        case .divertedWithMovement: 0b11_0011
+        }
+        _ = try call(.controls, 3, [UInt8(button.rawValue >> 8), UInt8(button.rawValue & 0xFF), flags])
     }
 
-    public func isDiverted(_ button: MXButton) throws -> Bool {
-        try call(.controls, 2, [UInt8(button.rawValue >> 8), UInt8(button.rawValue & 0xFF)])[2] & 1 != 0
+    public func reporting(_ button: MXButton) throws -> MXReporting {
+        let flags = try call(.controls, 2, [UInt8(button.rawValue >> 8), UInt8(button.rawValue & 0xFF)])[2]
+        return flags & 1 == 0 ? .native : flags & 0b1_0000 == 0 ? .diverted : .divertedWithMovement
     }
+
+    /// 接管或交还拇指滚轮。
+    public func setThumbWheelDiverted(_ diverted: Bool) throws { _ = try call(.thumbWheel, 2, [diverted ? 1 : 0, 0]) }
+
+    public func isThumbWheelDiverted() throws -> Bool { try call(.thumbWheel, 1)[0] != 0 }
 
     /// 当前 DPI 和鼠标的出厂 DPI。
     public func dpi() throws -> (current: Int, factory: Int) {

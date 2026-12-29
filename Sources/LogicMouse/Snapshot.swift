@@ -45,6 +45,13 @@ enum Snapshot {
                     try render(MXDetail(model: mx, info: info), CGSize(width: 980, height: 700), dark: dark, to: folder.appending(path: name + ".png"))
                 }
                 try render(MXDetail(model: mx, info: info), CGSize(width: 860, height: 590), to: folder.appending(path: "mx-small.png"))
+                if MXModel.showsGestures {
+                    mx.selectedButton = .gestureLeft
+                    try render(MXDetail(model: mx, info: info), CGSize(width: 980, height: 700), to: folder.appending(path: "mx-gesture.png"))
+                    for button in MXButton.gestures { mx.set(nil, for: button) }
+                    mx.selectedButton = .gesture
+                    try render(MXDetail(model: mx, info: info), CGSize(width: 860, height: 590), to: folder.appending(path: "mx-no-gesture.png"))
+                }
                 try render(MXSidebar(model: mx), CGSize(width: 220, height: 300), to: folder.appending(path: "mx-sidebar.png"))
             }
         } catch {

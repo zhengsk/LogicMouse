@@ -85,7 +85,7 @@ The interface follows your system language. To choose one yourself, use “语�
 
 Changes are written automatically after about a second. “Saved to mouse” in the top-right corner means it's done.
 
-For a shortcut that isn't in the action library, go to “Custom” and click “Record Shortcut…”.
+For a shortcut that isn't in the action library, go to “Custom” and click “Record Shortcut…”. You can also double-tap ⌥, ⌘ or another modifier; on the G502 X this creates a macro for you. With Accessibility access allowed, recording doesn't trigger system shortcuts.
 
 **G-Shift** works like a Shift key on the mouse. Assign “G-Shift” to one button, then switch to the “Holding G-Shift” layer to give the other buttons a second function.
 
@@ -148,7 +148,6 @@ Everything you set for the MX Master 3 needs the app in the menu bar.
 
 - Tested only on an Apple silicon Mac running macOS 26, with two wired G502 X mice and one MX Master 3 over Bluetooth. The Intel version has not been tested on a real Intel Mac.
 - Macros are read back and verified after writing, but running them from the physical buttons still needs more testing.
-- The app crashed once while a macro was being edited, and the cause is still unknown. If it happens to you, please open an issue and attach the crash report from `~/Library/Logs/DiagnosticReports/`.
 - While the screen is locked or a password is being entered, macOS doesn't let apps access the mouse. Changes are written automatically once access returns.
 
 ## Data safety

@@ -50,6 +50,7 @@ struct MacroEditor: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
+            if recorder.isRecording { RecordingAccessHint().padding(.bottom, 10) }
             Divider()
             MacroFooter(gap: $macro.gap, duration: macro.duration, used: macro.program.count, isEmpty: macro.steps.isEmpty, problem: macro.problem)
                 .padding(.horizontal, 20)
@@ -163,9 +164,9 @@ private struct AddStepMenu: View {
             Divider()
             ForEach(ActionCatalog.categories) { category in
                 Menu(category.title) {
-                    ForEach(category.actions.filter { MacroStep($0.binding) != nil }) { action in
+                    ForEach(category.actions.filter { MacroStep(binding: $0.binding) != nil }) { action in
                         Button(action.title, systemImage: action.symbol) {
-                            if let step = MacroStep(action.binding) { add([step]) }
+                            if let step = MacroStep(binding: action.binding) { add([step]) }
                         }
                     }
                 }

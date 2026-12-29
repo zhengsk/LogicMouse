@@ -9,10 +9,19 @@ extension MXButton {
         case .forward: String(localized: "侧键（前）")
         case .gesture: String(localized: "拇指手势键")
         case .wheelMode: String(localized: "滚轮模式键")
+        case .gestureUp: String(localized: "按住拇指键向上移")
+        case .gestureDown: String(localized: "按住拇指键向下移")
+        case .gestureLeft: String(localized: "按住拇指键向左移")
+        case .gestureRight: String(localized: "按住拇指键向右移")
+        case .thumbForward: String(localized: "拇指滚轮向前")
+        case .thumbBackward: String(localized: "拇指滚轮向后")
         }
     }
 
     init?(spot: Int) { self.init(rawValue: UInt16(clamping: spot)) }
+
+    /// 在鼠标图上的位置。手势都属于拇指手势键。
+    var spot: Int { Int(Self.gestures.contains(self) ? Self.gesture.rawValue : rawValue) }
 }
 
 private extension MXAction? {
@@ -21,6 +30,7 @@ private extension MXAction? {
         case .binding(.unset): String(localized: "无动作")
         case .binding(let binding): ActionCatalog.title(for: binding)
         case .software(let action): action.title
+        case .doubleTap(let modifiers): ActionCatalog.doubleTapTitle(modifiers)
         case nil: String(localized: "鼠标默认功能")
         }
     }
@@ -30,6 +40,7 @@ private extension MXAction? {
         case .binding(.unset): "nosign"
         case .binding(let binding): ActionCatalog.symbol(for: binding)
         case .software(let action): action.symbol
+        case .doubleTap: "keyboard"
         case nil: "computermouse"
         }
     }
@@ -67,7 +78,13 @@ struct MXDetail: View {
                     .frame(width: 300)
                 Divider()
                 VStack(spacing: 0) {
-                    MouseMap(art: .mxMaster3, callouts: callouts, selected: Int(model.selectedButton.rawValue),
+                    if MXModel.showsGestures {
+                        GesturePicker(model: model)
+                            .opacity(model.selectedButton.spot == MXButton.gesture.spot ? 1 : 0)
+                            .disabled(model.selectedButton.spot != MXButton.gesture.spot)
+                            .padding(.top, 14)
+                    }
+                    MouseMap(art: .mxMaster3, callouts: callouts, selected: model.selectedButton.spot,
                              select: { if let button = MXButton(spot: $0) { model.selectedButton = button } },
                              drop: { payload, spot in
                                  if let button = MXButton(spot: spot) { model.set(.binding(ButtonBinding(bytes: payload.bytes)), for: button) }
@@ -87,10 +104,61 @@ struct MXDetail: View {
     }
 
     private var callouts: [Callout] {
-        MXButton.allCases.map { button in
+        (MXButton.physical + (MXModel.showsGestures ? MXButton.thumbWheel : [])).map { button in
             let action = model.profile[button]
-            return Callout(id: Int(button.rawValue), tag: "", name: button.name, action: action.title, symbol: action.symbol,
-                           isSet: action != nil, isCustom: action != nil)
+            let hasGestures = button == .gesture && model.profile.usesGestures
+            let title = !hasGestures ? action.title : action == nil ? String(localized: "手势") : String(localized: "\(action.title) + 手势")
+            return Callout(id: button.spot, tag: "", name: button.name, action: title, symbol: action.symbol,
+                           isSet: action != nil || hasGestures, isCustom: action != nil || hasGestures)
+        }
+    }
+}
+
+/// 选择设置拇指键的点按，还是按住后向某个方向移动。已经设置的方向带圆点。
+private struct GesturePicker: View {
+    let model: MXModel
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Picker("手势", selection: Binding(get: { model.selectedButton }, set: { model.selectedButton = $0 })) {
+                Text("点按").tag(MXButton.gesture)
+                ForEach(MXButton.gestures) { button in
+                    // 分段按钮只显示文字，不显示图标。
+                    Text(verbatim: Self.direction(button) + (model.profile[button] == nil ? "" : " •"))
+                        .tag(button)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 420)
+            HStack(spacing: 10) {
+                Text(hint).foregroundStyle(.secondary)
+                if !model.profile.usesGestures {
+                    Button("使用推荐手势", action: model.useSuggestedGestures)
+                        .help("向上：调度中心，向下：应用程序窗口，向左、向右：切换桌面")
+                }
+            }
+            .font(.caption)
+            .controlSize(.small)
+            .frame(height: 20)
+        }
+    }
+
+    private var hint: LocalizedStringKey {
+        switch model.selectedButton {
+        case .gestureUp, .gestureDown, .gestureLeft, .gestureRight:
+            model.profile[model.selectedButton] == nil ? "先在左侧为这个方向选一个动作" : "按住拇指键不放，把鼠标往这个方向推一下，再松开"
+        default:
+            model.profile.usesGestures ? "按一下拇指键，松开时执行" : "拇指键还能再设四个手势：按住它，往某个方向推一下鼠标"
+        }
+    }
+
+    private static func direction(_ button: MXButton) -> String {
+        switch button {
+        case .gestureUp: String(localized: "向上")
+        case .gestureDown: String(localized: "向下")
+        case .gestureLeft: String(localized: "向左")
+        default: String(localized: "向右")
         }
     }
 }
@@ -126,11 +194,8 @@ private struct AccessibilityBanner: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("打开系统设置") {
-                EventPoster.requestAccess()
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-            }
-            .buttonStyle(.borderedProminent)
+            Button("打开系统设置", action: EventPoster.openAccessSettings)
+                .buttonStyle(.borderedProminent)
         }
         .padding(12)
         .background(.orange.opacity(0.12))
@@ -203,7 +268,8 @@ private struct MXLibrary: View {
                 ActionList(categories: ActionCatalog.softwareCategories, selected: action.binding) { model.set(.binding($0), for: button) }
             case .custom:
                 CustomActions(shortcutNote: "由 LogicMouse 发送，需要让它留在菜单栏。",
-                              bind: { model.set(.binding($0), for: button) }, bindAction: { model.set(.software($0), for: button) })
+                              bind: { model.set(.binding($0), for: button) },
+                              bindDoubleTap: { model.set(.doubleTap($0), for: button) }, bindAction: { model.set(.software($0), for: button) })
             }
         }
     }
